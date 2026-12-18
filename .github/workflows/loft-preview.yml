@@ -1,0 +1,18 @@
+name: AimLab 2.0 shared game tests
+on:
+  push:
+    branches: [ue5-prototype]
+    paths: ['UE5/**', 'Tests/**', 'AndroidPreview/**', '.github/workflows/loft-preview.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Shared C++ tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -O2 -IUE5/AimLabUE/Source/AimLabUE Tests/RangeTests.cpp -o "$RUNNER_TEMP/range-test"
+          "$RUNNER_TEMP/range-test"
