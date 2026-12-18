@@ -28,7 +28,21 @@ using GLuint=unsigned;using GLint=int;using GLenum=unsigned;using GLsizei=int;
 #define GL_DEPTH_BUFFER_BIT 0x100
 #define GL_SRC_ALPHA 0x302
 #define GL_ONE_MINUS_SRC_ALPHA 0x303
+#define GL_FRAMEBUFFER 0x8D40
+#define GL_DEPTH_COMPONENT24 0x81A6
+#define GL_DEPTH_COMPONENT 0x1902
+#define GL_UNSIGNED_INT 0x1405
+#define GL_NEAREST 0x2600
+#define GL_DEPTH_ATTACHMENT 0x8D00
+#define GL_NONE 0
+#define GL_FRAMEBUFFER_COMPLETE 0x8CD5
+#define GL_TEXTURE1 0x84C1
+#define GL_TEXTURE0 0x84C0
 extern "C" {
+void glBindFramebuffer(unsigned,unsigned);void glGenFramebuffers(int,unsigned*);
+void glFramebufferTexture2D(unsigned,unsigned,unsigned,unsigned,int);
+void glReadBuffer(unsigned);void glDrawBuffers(int,const unsigned*);
+unsigned glCheckFramebufferStatus(unsigned);void glActiveTexture(unsigned);
 void* eglGetDisplay(void*);
 int eglInitialize(void*,int*,int*);
 int eglChooseConfig(void*,int*,void**,int,int*);
@@ -71,7 +85,7 @@ int main(int argc,char** argv){
     std::fclose(font);
     graphics.init(pixels.data(),ids,adv,count);
     if(!graphics.error.empty()){std::fprintf(stderr,"%s\n",graphics.error.c_str());return 3;}
-    ui.resize(w,h);graphics.size(w,h);
+    ui.setWorld(graphics.staticWorld);ui.resize(w,h);graphics.size(w,h);
     auto snap=[&](const char* name){
         ui.compose();graphics.render(ui);
         std::vector<unsigned char> rgba(size_t(w)*h*4);glReadPixels(0,0,w,h,0x1908,GL_UNSIGNED_BYTE,rgba.data());
@@ -81,10 +95,20 @@ int main(int argc,char** argv){
         for(int y=h-1;y>=0;y--)for(int x=0;x<w;x++)std::fwrite(&rgba[(y*w+x)*4],1,3,f);
         std::fclose(f);
     };
-    snap("loft");ui.open(Loft::Options);snap("options");ui.open(Loft::Edit);snap("edit");
+    snap("loft");ui.clock=5;snap("clean");ui.open(Loft::Options);snap("options");ui.open(Loft::Edit);snap("edit");
     ui.open(Loft::Loadout);snap("loadout");ui.open(Loft::Sessions);snap("sessions");
     ui.start(Loft::Strafe,30);ui.switchTo(1);ui.advance(.25f);ui.advance(.25f);ui.yaw=.32f;snap("strafe");
     ui.switchTo(2);ui.advance(.25f);ui.advance(.25f);ui.yaw=-.30f;snap("pistol");
-    ui.zoom=true;ui.yaw=0;ui.advance(.25f);snap("zoom");ui.finish();snap("results");
-    std::puts("9 GLES frames OK");
+    ui.zoom=true;ui.yaw=0;ui.advance(.25f);snap("zoom");ui.switchTo(0);ui.zoom=true;ui.advance(.25f);ui.advance(.25f);snap("scope");ui.finish();snap("results");
+    ui.start(Loft::Still,0);
+    for(int k=0;k<10;k++){
+        ui.pitch=0;ui.yaw=0;
+        if(k>0){ui.yaw=std::sin(k*1.52f)*.033f;ui.pitch=std::cos(k*1.21f)*.033f;}
+        ui.emitPulse();for(int j=0;j<5;j++)ui.advance(.24f);
+    }
+    ui.zoom=true;ui.yaw=0;ui.pitch=0;ui.advance(.25f);ui.advance(.25f);snap("marks");
+    ui.start(Loft::Still,0);ui.pos={366,143,0};ui.pitch=.02f;ui.yaw=-.32f;
+    for(int k=0;k<12;k++){ui.pitch=.02f+std::cos(1.432f*k)*.022f;ui.yaw=-.445f+std::sin(1.9f*k)*.043f;ui.emitPulse();ui.advance(.25f);}
+    ui.zoom=true;ui.pitch=.02f;ui.yaw=-.431f;ui.advance(.25f);snap("wall");
+    std::puts("GLES frames OK");
 }

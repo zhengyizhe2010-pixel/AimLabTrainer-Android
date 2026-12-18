@@ -26,11 +26,11 @@ inline const char* modeName(int i){
     static const char* names[]={"固定靶","移动靶","反应靶","混合靶"};return names[i];
 }
 inline const char* controlName(int i) {
-    static const char* names[]={"移动","发射","聚焦","跳跃","蹲下","充能","装备","快切"};return names[i];
+    static const char* names[]={"移动","发射","开镜","跳跃","蹲下","换弹","装备","快切","左开火"};return names[i];
 }
 enum Action {
     Resume=1,ChooseMode,ChooseGear,Setup,OpenEdit,ResetRun,EndRun,Back,Start,
-    Less,More,ToggleSound,ToggleFPS,Bigger,Smaller,Brighter,Fainter,Toggle,NextKey,
+    Less,More,LessADS,MoreADS,Normal,ToggleSound,ToggleFPS,Bigger,Smaller,Brighter,Fainter,Toggle,NextKey,
     ResetLayout,SaveLayout,FlipBar,PauseNow,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
 };
 struct UI:Course {
@@ -41,6 +41,7 @@ struct UI:Course {
     float lastX[32]={},lastY[32]={};
     int selected=Pulse,chosenMode=Still,chosenTime=0,measured=0;
     bool bottom=false;
+    Layout work[3];
     Layout draft;
     int draftSlot=0;
     Screen previous=Live;
@@ -64,7 +65,7 @@ struct UI:Course {
     void open(Screen target){
         releaseAll();screen=target;
         if(target==Sessions){chosenMode=mode;chosenTime=seconds;}
-        if(target==Edit){draftSlot=cfg.slot;draft=cfg.layouts[draftSlot];bottom=false;}
+        if(target==Edit){draftSlot=cfg.slot;std::copy_n(cfg.layouts,3,work);draft=work[draftSlot];bottom=false;}
     }
     void background(){releaseAll();if(screen==Live)screen=Pause;}
     void back(){
@@ -76,7 +77,7 @@ struct UI:Course {
     }
     void act(int a){
         sound(Select);
-        if(a>=SlotAt){if(a-SlotAt!=draftSlot){draftSlot=a-SlotAt;draft=cfg.layouts[draftSlot];}return;}
+        if(a>=SlotAt){if(a-SlotAt!=draftSlot){work[draftSlot]=draft;draftSlot=a-SlotAt;draft=work[draftSlot];}return;}
         if(a>=RateAt){cfg.rate=a-RateAt;dirty=true;return;}
         if(a>=QualityAt){cfg.quality=a-QualityAt;dirty=true;return;}
         if(a>=GearAt){switchTo(a-GearAt);open(Live);return;}
@@ -94,7 +95,9 @@ struct UI:Course {
             case ResetRun:releaseAll();start(mode,seconds);break;
             case Start:releaseAll();start(chosenMode,chosenTime);break;
             case EndRun:releaseAll();finish();break;
-            case Less:case More:cfg.sensitivity=std::max(2,std::min(25,cfg.sensitivity+(a==More?1:-1)));dirty=true;break;
+            case Less:case More:cfg.sensitivity=std::max(20,std::min(200,cfg.sensitivity+(a==More?5:-5)));dirty=true;break;
+            case LessADS:case MoreADS:cfg.ads=std::max(15,std::min(150,cfg.ads+(a==MoreADS?5:-5)));dirty=true;break;
+            case Normal:cfg.sensitivity=100;cfg.ads=65;dirty=true;break;
             case ToggleSound:cfg.sound^=1;dirty=true;break;
             case ToggleFPS:cfg.showFps^=1;dirty=true;break;
             case Bigger:case Smaller:b.scale=cap(b.scale+(a==Bigger?.1f:-.1f),.6f,1.6f);break;
@@ -103,7 +106,7 @@ struct UI:Course {
             case NextKey:selected=(selected+1)%Controls;break;
             case FlipBar:bottom=!bottom;break;
             case ResetLayout:draft=Layout{};break;
-            case SaveLayout:cfg.slot=draftSlot;cfg.layouts[cfg.slot]=draft;dirty=true;open(Live);break;
+            case SaveLayout:cfg.slot=draftSlot;work[draftSlot]=draft;std::copy_n(work,3,cfg.layouts);dirty=true;open(Live);break;
         }
     }
     void rect(float x,float y,float w,float h,Color c,float a=1){draw.push_back({Panel,x,y,w,h,0,c,a,{}});}
@@ -152,7 +155,7 @@ struct UI:Course {
                 finger[id]=i+1;
                 switch(i){
                     case Stick:stickAt(x,y);break;
-                    case Pulse:firing=true;emitPulse();break;
+                    case LeftFire:case Pulse:firing=true;emitPulse();break;
                     case Focus:zoom=!zoom;break;
                     case Jump:jump();break;
                     case Duck:duck=!duck;break;
@@ -176,8 +179,8 @@ struct UI:Course {
             }
         } else if(event==2){
             if(finger[id]==Stick+1)right=forward=0;
-            if(finger[id]==Pulse+1)firing=false;
-            finger[id]=0;
+            int ended=finger[id]-1;finger[id]=0;
+            if(ended==Pulse||ended==LeftFire)firing=down(LeftFire)||down(Pulse);
         }
     }
     void stickAt(float x,float y){
@@ -218,17 +221,17 @@ struct UI:Course {
             }
             ring(x+right*r*.61f,y-forward*r*.61f,r*.195f,r*.375f,fg,.62f*a);
             ring(x+right*r*.61f,y-forward*r*.61f,r*.38f,2,fg,a);
-        }else if(i==Pulse||i==Focus){
-            ring(x,y,r*(i==Pulse?.42f:.51f),.058f*r,fg,a);
+        }else if(i==Pulse||i==LeftFire||i==Focus){
+            ring(x,y,r*(i!=Focus?.42f:.51f),.058f*r,fg,a);
             for(int d:{-1,1}){seg(d*.62f,0,d*.31f,0);seg(0,d*.62f,0,d*.31f);}
-            if(i==Pulse)ring(x,y,.115f*r,.213f*r,on?Mint:0xffb189,a);
+            if(i!=Focus)ring(x,y,.115f*r,.213f*r,on?Mint:0xffb189,a);
         }else if(i==Swap||i==Charge){
             for(int d:{-1,1}){
                 seg(-.46f*d,-.21f*d,.48f*d,-.21f*d);
                 seg(.48f*d,-.21f*d,.23f*d,-.46f*d);
                 if(i==Charge)seg(-.46f*d,-.21f*d,-.46f*d,.02f*d);
             }
-            if(i==Charge)text(x,y+.60f*r,.31f*r,"充能",fg,1,a);
+            if(i==Charge)text(x,y+.60f*r,.31f*r,"换弹",fg,1,a);
         }else{
             float d=i==Jump?1.f:-1.f;
             seg(0,-d*.48f,0,d*.29f,.10f);
@@ -257,7 +260,7 @@ struct UI:Course {
         for(int i=0;i<Controls;i++)icon(i);
         if(zoom)ring(x,y,37,1.4f,Mint,.62f);
         for(int d:{-1,1}){
-            float e=6+kick*180;
+            float e=5+kick*152+spread()*height/(2*tanHalfVertical());
             line(x+d*e,y,x+d*(e+10),y,5,Ink,.85f);line(x,y+d*e,x,y+d*(e+10),5,Ink,.85f);
             line(x+d*e,y,x+d*(e+10),y,2.6f,Mint);line(x,y+d*e,x,y+d*(e+10),2.6f,Mint);
             if(hit>0)for(int j:{-1,1})line(x+d*12,y+j*12,x+d*21,y+j*21,3,bull?0xffda78:Cloud,hit/.18f);
@@ -267,11 +270,11 @@ struct UI:Course {
         if(streak>=2)text(x,y+61,18,num(streak)+" 连中",Mint);
         if(refill>0){
             rect(x-68,y+99,136,5,Ink);rect(x-68,y+99,136*(1-refill/gun().fill),5,Mint);
-            text(x,y+121,16,"充能中");
+            text(x,y+121,16,"换弹中");
         }
         if(clock<4 && !zoom && !shots && !right && !forward){
             rect(x-223,height-147,446,40,Ink,.84f);
-            text(x,height-127,18,"左摇杆移动    空白处转向    右侧准星键发射");
+            text(x,height-127,18,"左摇杆移动    空白处转向    左右开火");
         }
     }
     void editor(){
@@ -303,7 +306,7 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"选择训练":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"LOFT   /   02      ANDROID PREVIEW":"LOFT   /   02      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"COURTYARD   /   2.1      ANDROID":"COURTYARD   /   2.1      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
@@ -311,16 +314,23 @@ struct UI:Course {
             const char* rates[]={"30","45","60","90","120"};
             text(left,y+130,22,"画质",Cloud,0);row(left+193,y+101,668,3,qal,QualityAt,cfg.quality);
             text(left,y+210,22,"帧率上限",Cloud,0);row(left+193,y+181,668,5,rates,RateAt,cfg.rate);
-            text(left,y+290,22,"转向灵敏度",Cloud,0);
-            tile(left+193,y+261,85,56,"-",Less);
-            rect(left+303,y+286,339,6,Slate);
-            rect(left+303,y+286,339*(cfg.sensitivity-2)/23,6,Mint);
-            text(left+697,y+289,22,num(10*cfg.sensitivity)+"%");
-            tile(left+771,y+261,85,56,"+",More);
-            tile(left,y+345,417,61,cfg.sound?"音效   开":"音效   关",ToggleSound,cfg.sound);
-            tile(left+434,y+345,422,61,cfg.showFps?"显示帧率   开":"显示帧率   关",ToggleFPS,cfg.showFps);
-            text(left,y+477,18,"实际帧率取决于屏幕和设备性能",Mist,0);
-            tile(left+434,y+441,422,76,"自定义触控布局",OpenEdit,2,23);
+            for(int j=0;j<2;j++){
+                float Y=y+250+j*63;
+                int val=j?cfg.ads:cfg.sensitivity;
+                text(left,Y+26,20,j?"开镜灵敏度":"普通灵敏度",Cloud,0);
+                tile(left+193,Y,85,52,"-",j?LessADS:Less);
+                rect(left+303,Y+23,339,5,Slate);
+                float part=j?float(val-15)/135:float(val-20)/180;
+                rect(left+303,Y+23,339*part,5,Mint);
+                rect(left+300+339*part,Y+16,7,19,Cloud);
+                text(left+697,Y+26,21,num(val)+"%");
+                tile(left+771,Y,85,52,"+",j?MoreADS:More);
+            }
+            tile(left,y+384,269,53,cfg.sound?"音效   开":"音效   关",ToggleSound,cfg.sound,19);
+            tile(left+283,y+384,269,53,cfg.showFps?"显示帧率   开":"显示帧率   关",ToggleFPS,cfg.showFps,19);
+            tile(left+566,y+384,290,53,"重置灵敏度",Normal,0,19);
+            text(left,y+486,17,"移动时准星扩散，停下后收拢",Mist,0);
+            tile(left+434,y+454,422,64,"自定义触控布局",OpenEdit,2,22);
         }else if(screen==Sessions){
             const char* tips[]={"五个固定位置，命中后重新出现","五个圆靶沿各自轨道往返移动","单个圆靶随机亮起，限时 1.65 秒","交替排列固定靶和移动靶"};
             for(int i=0;i<Modes;i++)tile(left,y+104+i*104,238,89,modeName(i),ModeAt+i,chosenMode==i,24);
@@ -331,7 +341,7 @@ struct UI:Course {
             text(left+280,y+358,20,chosenTime?"个人最佳     "+num(cfg.best[chosenMode][chosenTime==60]):"暂停后可随时结算本轮成绩",Mint,0);
             tile(left+280,y+416,576,89,"开始新一轮",Start,2,24);
         }else if(screen==Loadout){
-            const char* desc[]={"连续脉冲     轻回弹","连续脉冲     强回弹","单次脉冲     快速充能"};
+            const char* desc[]={"连续发射     轻回弹","连续发射     强回弹","单次发射     快速换弹"};
             for(int i=0;i<3;i++){
                 float xx=left+291*i;auto& g=device(i);
                 rect(xx,y+108,274,396,Slate);rect(xx,y+108,274,5,g.accent);
@@ -342,14 +352,14 @@ struct UI:Course {
                 rect(xx+138-w*.5f+16,y+226,36,9,g.accent);
                 rect(xx+138+w*.5f,y+243,22,11,g.accent);
                 if(i<2){rect(xx+133,y+249,26,37,Cloud);rect(xx+159,y+242,45,8,g.accent);}
-                text(xx+137,y+345,19,desc[i]);text(xx+137,y+390,19,num(g.cells)+" 格能量",Mist);
+                text(xx+137,y+345,19,desc[i]);text(xx+137,y+390,19,num(g.cells)+" 发",Mist);
                 tile(xx+11,y+430,252,62,cfg.gear==i?"使用中":"选用",GearAt+i,cfg.gear==i?1:2);
             }
         }else if(screen==Pause){
             text(left,y+133,21,std::string(modeName(mode))+"     /     "+(seconds?num(seconds)+" 秒":"不限时"),Mint,0);
             text(left,y+215,64,num(score,4),Cloud,0);
             text(left,y+285,21,num(hits)+" 次命中     "+num(accuracy())+"% 准确率",Mist,0);
-            text(left,y+354,18,"双箭头快切装备，聚焦键切换视野",Mist,0);
+            text(left,y+354,18,"双箭头快切装备，开镜键切换视野",Mist,0);
             text(left,y+390,18,"点下方装备栏可以选择其他型号",Mist,0);
             tile(left,y+440,424,74,"继续训练",Resume,2,24);
             const char* label[]={"切换模式","选择装备","操作与画面","重新开始","结束并结算"};

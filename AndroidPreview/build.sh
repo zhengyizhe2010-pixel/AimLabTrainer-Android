@@ -29,12 +29,12 @@ if [[ -z "${LOFT_KEYSTORE:-}" ]]; then
     keytool -genkeypair -keystore "$LOFT_KEYSTORE" -alias preview -keyalg RSA -keysize 2048 \
         -validity 10000 -storepass:env LOFT_STORE_PASS -keypass:env LOFT_STORE_PASS -dname "CN=AimLab Android Preview"
 fi
-apk="out/AimLabTrainer-v2.0-Preview.apk"
+apk="out/AimLabTrainer-v2.1-Courtyard.apk"
 "$bt/apksigner" sign --ks "$LOFT_KEYSTORE" --ks-pass env:LOFT_STORE_PASS --key-pass env:LOFT_STORE_PASS --out "$apk" "$d/aligned.apk"
 "$bt/apksigner" verify --verbose --print-certs "$apk"
 "$bt/zipalign" -c -P 16 4 "$apk"
 "$bt/aapt2" dump badging "$apk" > "$d/manifest.txt"
-grep -F "package: name='com.aimlab.trainer.preview' versionCode='200' versionName='2.0'" "$d/manifest.txt"
-grep -F "launchable-activity: name='com.aimlab.trainer.preview.RangeActivity'" "$d/manifest.txt"
+grep -F "package: name='com.aimlab.trainer.courtyard' versionCode='210' versionName='2.1'" "$d/manifest.txt"
+grep -F "launchable-activity: name='com.aimlab.trainer.courtyard.RangeActivity'" "$d/manifest.txt"
 unzip -tq "$apk"
 sha256sum "$apk"

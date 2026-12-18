@@ -12,10 +12,11 @@ class AIMLABUE_API ATrainingRoom : public AActor
 public:
     ATrainingRoom();
     virtual void BeginPlay() override;
-    void Present(const Loft::Course& Game);
+    void Present(Loft::Course& Game);
 private:
     UPROPERTY() TObjectPtr<UTrainingMarker> Architecture;
     UPROPERTY() TObjectPtr<UTrainingMarker> Targets;
     UPROPERTY() TObjectPtr<UTrainingMarker> FirstPerson;
+    TSharedPtr<Loft::Scene> StaticParts;
     TSharedPtr<Loft::Scene> Geometry;
 };

@@ -40,10 +40,10 @@ adb shell wm density 300
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.0-Preview.apk
+apk=out/AimLabTrainer-v2.1-Courtyard.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.preview
+app=com.aimlab.trainer.courtyard
 adb shell am start -W -n "$app/.RangeActivity"
 sleep 7
 take() {
@@ -59,6 +59,14 @@ test "$w" -gt "$h"
 adb shell input tap "$((w*875/1000))" "$((h*679/1000))"
 sleep 2
 take after-tap
+# Move the reticle off the first hit to see the mark on the target.
+adb shell input tap "$((w*923/1000))" "$((h*431/1000))"
+sleep 2
+adb shell input swipe "$((w/2))" "$((h/2))" "$((w/2+h*23/720))" "$((h/2))" 400
+sleep 2
+take bulletmark
+adb shell input tap "$((w*923/1000))" "$((h*431/1000))"
+sleep 1
 adb shell input tap "$((w-h*160/720))" "$((h*55/720))"
 sleep 2
 take options

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
+#include <vector>
 
 namespace Loft {
 constexpr float Tau = 6.28318530718f;
@@ -33,15 +34,15 @@ struct Axes {
     }
 };
 enum Mode { Still, Strafe, Reflex, Mixed, Modes };
-enum Control { Stick, Pulse, Focus, Jump, Duck, Charge, Arsenal, Swap, Controls };
+enum Control { Stick, Pulse, Focus, Jump, Duck, Charge, Arsenal, Swap, LeftFire, Controls };
 enum Screen { Live, Pause, Options, Edit, Loadout, Sessions, Results };
 enum Sound { Emit=1, Ping=2, Center=4, Recharge=8, Select=16, Finished=32 };
 struct Device { const char* name; int cells; float interval,fill,bounce; bool held; uint32_t accent; };
 inline const Device& device(int kind) {
     static const Device list[]={
-        {"M4  /  霜蓝",28,.119f,1.25f,.008f,true,0x40e4df},
-        {"AK  /  赤曜",22,.164f,1.42f,.015f,true,0xff8655},
-        {"P9  /  星芒",12,.21f,.92f,.011f,false,0xffdc74}
+        {"M4  /  夜巡",28,.119f,1.25f,.008f,true,0x91ceca},
+        {"AK  /  胡桃",22,.164f,1.42f,.015f,true,0xda9163},
+        {"P9  /  玄铁",12,.21f,.92f,.011f,false,0xe8c572}
     };
     return list[kind];
 }
@@ -51,17 +52,17 @@ struct Layout {
     Button key[Controls]={
         {.135f,.762f,1,.82f,1},{.875f,.679f,1,.90f,1},{.923f,.431f,1,.85f,1},
         {.928f,.884f,1,.79f,1},{.808f,.876f,1,.78f,1},{.754f,.698f,1,.83f,1},
-        {.500f,.913f,1,.92f,1},{.075f,.437f,1,.78f,1}
+        {.500f,.913f,1,.92f,1},{.074f,.246f,.9f,.72f,1},{.095f,.454f,1,.79f,1}
     };
 };
 struct Profile {
-    uint32_t format=0x414c3204u;
-    int quality=2,rate=2,sensitivity=10,slot=0,gear=0,sound=1,showFps=0;
+    uint32_t format=0x414c3210u;
+    int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0;
     int best[Modes][2]={};
     Layout layouts[3];
     bool valid() const {
-        if(format!=0x414c3204u || quality<0 || quality>2 || rate<0 || rate>4 ||
-           sensitivity<2 || sensitivity>25 || slot<0 || slot>2 || gear<0 || gear>2 ||
+        if(format!=0x414c3210u || quality<0 || quality>2 || rate<0 || rate>4 ||
+           sensitivity<20 || sensitivity>200 || ads<15 || ads>150 || slot<0 || slot>2 || gear<0 || gear>2 ||
            (sound&~1) || (showFps&~1)) return false;
         for(const auto& m:best) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& l:layouts) for(const auto& k:l.key)
@@ -76,7 +77,87 @@ struct Marker {
     float radius=55,down=0,age=0;
     bool visible=false;
 };
+enum Finish : uint32_t {
+    Brick=2u<<24, Plaster=3u<<24, Tile=4u<<24, Paving=5u<<24, Glass=6u<<24,
+    Timber=7u<<24, Leaves=8u<<24, Lawn=9u<<24, Stone=10u<<24, Slats=11u<<24,
+    Steel=12u<<24, Bark=13u<<24, Sky=14u<<24, Rubber=15u<<24, Fabric=16u<<24,
+    Leather=17u<<24, Ash=18u<<24, Trunk=19u<<24
+};
+struct Solid {
+    V p,size;
+    Axes basis;
+    uint32_t tint;
+    bool cylinder,lit;
+    bool oval=false;
+};
+struct Impression {
+    V at,normal;
+    int target=-1;
+    uint32_t material=0;
+    float width=0;
+};
 struct Course {
+    std::vector<Solid> walls;
+    static constexpr int maxMarks=80;
+    Impression scars[maxMarks];
+    int count=0,cursor=0;
+    uint32_t scatterSeed=0xb367a691u;
+    V hitNormal;
+    void setWorld(const std::vector<Solid>& solids) {
+        walls.clear();
+        for (const auto& s:solids) {
+            uint32_t kind=s.tint&0xff000000u;
+            if(!s.cylinder&&!s.oval&&!s.lit && kind!=Sky && kind!=Leaves &&
+               s.size.x*s.size.y*s.size.z>270) walls.push_back(s);
+        }
+    }
+    float sample(){
+        scatterSeed^=scatterSeed<<13;
+        scatterSeed^=scatterSeed>>17;
+        scatterSeed^=scatterSeed<<5;
+        return float(scatterSeed>>8)*(1.f/16777216.f);
+    }
+    float spread() const {
+        float movement=cap((speed-.025f)/.975f,0,1);
+        return (movement*(cfg.gear==1?.049f:cfg.gear==0?.041f:.034f)
+              +cap(lift*.09f,0,1)*.045f)*(1.f-.34f*focus);
+    }
+    V pulseRay() {
+        float radius=spread();
+        if(radius<.00001f)return view().f;
+        float theta=Tau*sample();
+        radius*=std::sqrt(sample());
+        return view().apply({1.f,radius*std::cos(theta),radius*std::sin(theta)});
+    }
+    // Intersect in local coordinates so marks lie on the nearest visible surface.
+    bool wallContact(V origin,V direction,float& distance,V& normal,uint32_t& finish) const{
+        bool found=false;
+        for (const Solid& wall:walls) {
+            float nearD=0.f,farD=distance; V norm,delta=origin-wall.p;
+            auto clip=[&](V axis,float size){
+                float o=delta.dot(axis),d=direction.dot(axis),r=.5f*size;
+                if(std::abs(d)<.000001f)return std::abs(o)<=r;
+                float a=(-r-o)/d,b=(r-o)/d;
+                if(a>b)std::swap(a,b);
+                if(a>nearD){nearD=a;norm=axis*(d<0?1.f:-1.f);}
+                farD=std::min(farD,b);
+                return nearD<=farD;
+            };
+            if(clip(wall.basis.f,wall.size.x) && clip(wall.basis.r,wall.size.y) &&
+               clip(wall.basis.u,wall.size.z) && nearD>2.f && nearD<distance){
+                distance=nearD;normal=norm;finish=wall.tint>>24;found=true;
+            }
+        }
+        return found;
+    }
+    void stamp(V point,V normal,int target,uint32_t finish){
+        V place=point;
+        if(target>=0){place=point-marks[target].p;place.x=-6.1f;}
+        float size=(target>=0?7.4f:10.6f)*(.9f+.2f*sample());
+        scars[cursor]={place,normal,target,finish,size};
+        cursor=(cursor+1)%maxMarks;count=std::min(count+1,maxMarks);
+        hitNormal=normal;impact=point;impactLife=.245f;
+    }
     Profile cfg;
     bool dirty=false;
     int sounds=0;
@@ -127,7 +208,7 @@ struct Course {
         m.radius=(mode==Reflex?61.f:55.f);
     }
     void start(int type,int duration) {
-        mode=type;seconds=duration;clock=0;screen=Live;cancel();
+        count=cursor=0;mode=type;seconds=duration;clock=0;screen=Live;cancel();
         pos=velocity={};yaw=pitch=lift=liftSpeed=walk=speed=0;
         zoom=duck=record=bull=false;focus=crouch=kick=flare=hit=stow=refill=wait=impactLife=0;
         cells=gun().cells;shots=hits=centers=streak=longest=score=missed=0;latency=0;
@@ -136,9 +217,9 @@ struct Course {
     }
     void jump(){if(lift<=.001f && liftSpeed<=0){duck=false;liftSpeed=375;}}
     void look(float dx,float dy) {
-        const float gain=.000232f*cfg.sensitivity*(1-.42f*focus);
+        const float gain=.00001785f*(cfg.sensitivity+(cfg.ads-cfg.sensitivity)*focus);
         yaw=std::remainder(yaw+dx*gain,Tau);
-        pitch=cap(pitch-dy*gain,-1.22f,1.22f);
+        pitch=cap(pitch-dy*gain*.90f,-1.22f,1.22f);
     }
     void reload(){if(cells<gun().cells&&refill<=0){refill=gun().fill;sound(Recharge);}}
     void nextLit(){
@@ -148,8 +229,8 @@ struct Course {
         marks[lit].age=0;marks[lit].down=.21f;
     }
     // A pulse is an instantaneous in-game selection on the visible disk.
-    int pick(float& norm,V& contact) const {
-        V ray=view().f,from=eye();
+    int pick(V ray,float& norm,V& contact) const {
+        V from=eye();
         if(ray.x<=.001f)return -1;
         float closest=1e6f;int idx=-1;
         for(int i=0;i<5;i++) {
@@ -166,13 +247,18 @@ struct Course {
         if(screen!=Live || wait>0 || refill>0)return;
         if(!cells){reload();return;}
         cells--;shots++;wait=gun().interval;flare=.07f;sound(Emit);
-        float dist=0; V pt; int idx=pick(dist,pt);
+        float dist=0; V pt; V ray=pulseRay(); int idx=pick(ray,dist,pt);
+        float depth=idx<0?4900.f:(pt.x-eye().x)/ray.x;
+        V norm;uint32_t finish=0;
+        if(wallContact(eye(),ray,depth,norm,finish)){
+            stamp(eye()+ray*depth,norm,-1,finish);idx=-1;
+        }
         if(idx<0)streak=0;
         else {
             auto& m=marks[idx];latency+=m.age;
             bull=dist<=.35f;centers+=bull?1:0;hits++;streak++;longest=std::max(streak,longest);
             score+=(bull?150:100)+std::min(10,streak-1)*5;
-            hit=.18f;impact=pt;impactLife=.32f;sound(bull?Center:Ping);
+            hit=.18f;stamp(pt,{-1,0,0},idx,0);sound(bull?Center:Ping);
             m.visible=false;m.down=mode==Mixed?.42f+.09f*idx:.58f;
             if(mode==Reflex)nextLit();
         }
@@ -202,7 +288,10 @@ struct Course {
         float k=(len<.07f?0:(duck?174:zoom?212:403)/std::max(1.f,len));
         V desired=Axes::rotation(yaw).apply({forward*k,right*k,0});
         velocity=velocity+(desired-velocity)*(1-std::exp(-(k>0?12:18)*d));
-        pos=pos+velocity*d;pos.x=cap(pos.x,-437,474);pos.y=cap(pos.y,-753,753);
+        V intended=pos+velocity*d;
+        pos.x=cap(intended.x,-437,474);pos.y=cap(intended.y,-753,753);
+        if(pos.x!=intended.x)velocity.x=0;
+        if(pos.y!=intended.y)velocity.y=0;
         speed=std::sqrt(velocity.dot(velocity))/403;walk+=speed*d*8;
         liftSpeed-=960*d;lift+=liftSpeed*d;
         if(lift<0)lift=liftSpeed=0;

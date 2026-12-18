@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.8",
   "Category": "Games",
-  "Description": "A mobile first-person indoor spatial reaction trainer with touch movement and luminous target markers.",
+  "Description": "A mobile first-person courtyard game with touch movement, target challenges and surface marks.",
   "Modules": [
     {
       "Name": "AimLabUE",

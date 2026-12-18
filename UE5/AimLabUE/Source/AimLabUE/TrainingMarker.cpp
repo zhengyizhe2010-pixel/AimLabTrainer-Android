@@ -11,6 +11,7 @@
 namespace
 {
     constexpr uint32 RoundShape = 1u << 24;
+    constexpr uint32 BallShape = 1u << 26;
     constexpr uint32 Bright = 1u << 25;
     FVector InWorld(const Loft::V& V) { return FVector(V.x,V.y,V.z); }
 }
@@ -18,9 +19,11 @@ UTrainingMarker::UTrainingMarker()
 {
     static ConstructorHelpers::FObjectFinder<UStaticMesh> BoxAsset(TEXT("/Engine/BasicShapes/Cube.Cube"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> DiskAsset(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> BallAsset(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     static ConstructorHelpers::FObjectFinder<UMaterialInterface> MaterialAsset(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
     Cube=BoxAsset.Object;
     Cylinder=DiskAsset.Object;
+    Sphere=BallAsset.Object;
     Surface=MaterialAsset.Object;
     SetMobility(EComponentMobility::Movable);
 }
@@ -31,11 +34,11 @@ UInstancedStaticMeshComponent* UTrainingMarker::PoolFor(uint32 Key)
     auto* Inst=NewObject<UInstancedStaticMeshComponent>(GetOwner());
     Inst->SetupAttachment(this);
     Inst->SetMobility(EComponentMobility::Movable);
-    Inst->SetStaticMesh((Key & RoundShape) ? Cylinder.Get() : Cube.Get());
+    Inst->SetStaticMesh((Key & BallShape) ? Sphere.Get() : ((Key & RoundShape) ? Cylinder.Get() : Cube.Get()));
     Inst->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Inst->SetGenerateOverlapEvents(false);
     Inst->SetCanEverAffectNavigation(false);
-    Inst->SetCastShadow(false);
+    Inst->SetCastShadow(bArchitecture);
     if (Surface)
     {
         UMaterialInstanceDynamic* Tint=UMaterialInstanceDynamic::Create(Surface,Inst);
@@ -56,7 +59,9 @@ void UTrainingMarker::Submit(const Loft::Scene& Scene)
     for (auto& Pair:Frames) Pair.Value.Reset();
     for (const Loft::Solid& Piece:Scene.solids)
     {
-        const uint32 Key=Piece.tint|(Piece.cylinder?RoundShape:0u)|(Piece.lit?Bright:0u);
+        if ((Piece.tint & 0xff000000u)==Loft::Sky) continue;
+        const uint32 Key=(Piece.tint & 0xffffffu)|(Piece.cylinder?RoundShape:0u)|
+            (Piece.lit?Bright:0u)|(Piece.oval?BallShape:0u);
         const FQuat Basis=FRotationMatrix::MakeFromXY(InWorld(Piece.basis.f),InWorld(Piece.basis.r)).ToQuat();
         Frames.FindOrAdd(Key).Emplace(Basis,InWorld(Piece.p),InWorld(Piece.size)*.01);
     }

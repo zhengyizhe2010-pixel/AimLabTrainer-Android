@@ -16,10 +16,12 @@ class AIMLABUE_API UTrainingMarker : public USceneComponent
     GENERATED_BODY()
 public:
     UTrainingMarker();
+    bool bArchitecture=false;
     void Submit(const Loft::Scene& Scene);
 private:
     UPROPERTY() TObjectPtr<UStaticMesh> Cube;
     UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
+    UPROPERTY() TObjectPtr<UStaticMesh> Sphere;
     UPROPERTY() TObjectPtr<UMaterialInterface> Surface;
     UPROPERTY() TMap<uint32, TObjectPtr<UInstancedStaticMeshComponent>> Pools;
     TMap<uint32,TArray<FTransform>> Frames;

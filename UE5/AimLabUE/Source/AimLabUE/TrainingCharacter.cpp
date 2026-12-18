@@ -1,6 +1,8 @@
 #include "TrainingCharacter.h"
 #include "TrainingRoom.h"
 #include "RangeUI.h"
+#include "Misc/Base64.h"
+#include "RangeSounds.inl"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/InputComponent.h"
@@ -129,6 +131,20 @@ void ATrainingCharacter::PlayCues(int32 Flags)
         Wave->NumChannels=1;
         Wave->Duration=Times[I];
         Wave->bLooping=false;
+        if (I==0)
+        {
+            TArray<uint8> Recording;
+            const FString BankEntry(ANSI_TO_TCHAR(CourtyardShots[Game->cfg.gear]));
+            if (FBase64::Decode(BankEntry, Recording) && Recording.Num()>0)
+            {
+                const float Seconds=float(Recording.Num())/(2*SampleRate);
+                Wave->Duration=Seconds;
+                Wave->QueueAudio(Recording.GetData(),Recording.Num());
+                if (UAudioComponent* FX=UGameplayStatics::SpawnSound2D(this,Wave,.75f,FMath::FRandRange(.975f,1.025f)))
+                    FX->FadeOut(Seconds+.05f,0.f);
+            }
+            continue;
+        }
         TArray<int16> Samples;
         Samples.SetNumUninitialized(FMath::RoundToInt(Times[I]*SampleRate));
         for (int32 J=0;J<Samples.Num();J++)

@@ -1,4 +1,4 @@
-package com.aimlab.trainer.preview;
+package com.aimlab.trainer.courtyard;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -38,13 +38,14 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     private GLSurfaceView view;
     private SharedPreferences prefs;
     private SoundPool audio;
-    private final int[] effects = new int[6];
+    private final int[] effects = new int[8];
     private long game;
     private long previous;
     private long due;
     private boolean running;
     private boolean ready;
     private volatile int target = 60, quality = 2;
+    private final java.util.Random variation = new java.util.Random();
     private int appliedRate, appliedQ = -1, screenW, screenH;
 
     @Override protected void onCreate(Bundle state) {
@@ -58,7 +59,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         game = create(data);
         AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-        audio = new SoundPool.Builder().setMaxStreams(8).setAudioAttributes(attrs).build();
+        audio = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(attrs).build();
         for (int i = 0; i < effects.length; ++i) {
             try (AssetFileDescriptor afd = getAssets().openFd(i + ".wav")) {
                 effects[i] = audio.load(afd, 1);
@@ -178,9 +179,15 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         long now = System.nanoTime();
         float dt = previous==0 ? 0f : (now-previous)*1e-9f; previous=now;
         int info=drawFrame(game,dt);
-        quality=(info>>8)&255; target=info>>>16;
-        for (int i=0; i<effects.length; i++)
-            if ((info & (1<<i))!=0 && effects[i]!=0) audio.play(effects[i],.65f,.65f,1,0,1);
+        quality=(info>>8)&3; target=info>>>16;
+        for (int i=0; i<6; i++){
+            if ((info & (1<<i))==0) continue;
+            int gear=(info>>10)&3;
+            int clip=(i==0 && gear!=0) ? gear+5 : i;
+            float level=(i==0 ? (gear==1 ? .69f:.82f) : .43f);
+            float pitch=(i==0 ? .973f+variation.nextFloat()*.054f : 1f);
+            if (effects[clip]!=0) audio.play(effects[clip],level,level,i==0?2:1,0,pitch);
+        }
         save();
     }
 }

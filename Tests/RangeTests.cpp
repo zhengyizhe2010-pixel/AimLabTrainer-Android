@@ -75,7 +75,70 @@ int main(){
     android.touch(0,0,210,548);android.touch(0,1,46,548);android.advance(.25f);
     assert(android.pos.y<afterRight);android.touch(0,2,0,0);
     Scene scene;scene.hall();assert(scene.solids.size()>750);
-    std::printf("Hall: %zu static components\n",scene.solids.size());
+    Course proof;
+    proof.setWorld(scene.solids);
+    assert(!proof.walls.empty() && !proof.spread());
+    proof.emitPulse();
+    assert(proof.hits==1 && proof.count==1 && proof.scars[0].target==2);
+    Scene traces;
+    traces.impressions(proof);
+    assert(traces.solids.empty());
+    for(int i=0;i<45;++i)proof.advance(.02f);
+    traces.impressions(proof);
+    assert(traces.solids.size()==6);
+    auto hitPosition=traces.solids.front().p;
+    proof.pos.y+=205;
+    traces.solids.clear();traces.impressions(proof);
+    assert(traces.solids.front().p.y==hitPosition.y);
+    proof.marks[2].p.y+=40;
+    traces.solids.clear();traces.impressions(proof);
+    assert(traces.solids.front().p.y==hitPosition.y+40);
+    proof.start(Still,0);
+    proof.pitch=-.5f;proof.emitPulse();
+    assert(!proof.hits && proof.count==1 && proof.scars[0].target==-1 && proof.scars[0].normal.z>.99f);
+    auto floor=proof.scars[0].at;
+    proof.right=1;proof.advance(.25f);proof.advance(.25f);
+    assert(proof.pos.y>30 && proof.scars[0].at.y==floor.y);
+    for(int i=0;i<90;++i)proof.stamp({float(i),0,0},{0,0,1},-1,5);
+    assert(proof.count==80 && proof.scars[proof.cursor].at.x==10.f);
+    proof.start(Still,0);
+    assert(!proof.count && !proof.cursor && proof.pulseRay().x==1);
+    proof.speed=1;
+    float spread=proof.spread();bool left=false,right=false;
+    for(int i=0;i<100;i++){
+        V ray=proof.pulseRay();
+        float z=ray.y*ray.y+ray.z*ray.z;
+        assert(z>0 && z<=spread*spread);
+        left|=ray.y<0;right|=ray.y>0;
+    }
+    assert(left && right);
+    proof.focus=1;assert(proof.spread()<spread);
+    proof.speed=0;assert(!proof.spread());
+    proof.lift=65;assert(proof.spread()>0);
+    UI settings;settings.resize(1560,720);
+    auto leftKey=settings.area(LeftFire);
+    settings.touch(8,0,leftKey.x,leftKey.y);
+    assert(settings.firing && settings.shots==1);
+    settings.touch(8,2,0,0);assert(!settings.firing);
+    settings.act(Setup);settings.act(Less);settings.act(MoreADS);
+    assert(settings.cfg.sensitivity==95 && settings.cfg.ads==70);
+    settings.act(OpenEdit);settings.selected=LeftFire;
+    for(int i=0;i<3;i++){
+        settings.act(SlotAt+i);
+        for(int n=0;n<=i;n++)settings.act(Smaller);
+    }
+    settings.act(SaveLayout);
+    UI loaded;
+    assert(loaded.restore(&settings.cfg,sizeof settings.cfg) && loaded.cfg.slot==2);
+    for(int i=0;i<3;i++)
+        assert(std::abs(loaded.cfg.layouts[i].key[LeftFire].scale-(.9f-i*.1f))<.0001f);
+    assert(loaded.cfg.ads==70 && loaded.cfg.sensitivity==95);
+    loaded.act(Normal);
+    assert(loaded.cfg.ads==65 && loaded.cfg.sensitivity==100);
+    loaded.look(100,0);float turn=loaded.yaw;loaded.focus=1;loaded.yaw=0;loaded.look(100,0);
+    assert(std::abs(loaded.yaw-turn*.65f)<.00001f);
+    std::puts("Wall and moving target marks, spread, sensitivities, left fire and three saved layouts passed");
+    std::printf("Courtyard: %zu static components\n",scene.solids.size());
     for(int i=0;i<3;i++){ui.switchTo(i);scene.handheld(ui);assert(scene.solids.size()>30);}
     scene.targets(ui);assert(scene.solids.size()>40);
     std::puts("Gameplay, profile, multitouch and menu tests passed");

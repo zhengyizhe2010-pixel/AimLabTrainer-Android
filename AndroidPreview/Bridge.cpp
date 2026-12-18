@@ -8,7 +8,7 @@ struct Session {
     UI ui;
     std::unique_ptr<Renderer> gl;
 };
-#define LOFT(name) Java_com_aimlab_trainer_preview_RangeActivity_##name
+#define LOFT(name) Java_com_aimlab_trainer_courtyard_RangeActivity_##name
 static Session& session(jlong handle){return *reinterpret_cast<Session*>(handle);}
 extern "C" JNIEXPORT jlong JNICALL LOFT(create)(JNIEnv* env,jclass,jbyteArray saved){
     auto* state=new Session;
@@ -30,6 +30,7 @@ extern "C" JNIEXPORT jboolean JNICALL LOFT(initGL)(JNIEnv* env,jclass,jlong h,jo
     jint chars[441];jfloat adv[441];env->GetIntArrayRegion(ids,0,n,chars);env->GetFloatArrayRegion(widths,0,n,adv);
     state.gl=std::make_unique<Renderer>();
     state.gl->init(static_cast<unsigned char*>(env->GetDirectBufferAddress(bitmap)),chars,adv,n);
+    state.ui.setWorld(state.gl->staticWorld);
     if(!state.gl->error.empty()){
         __android_log_print(ANDROID_LOG_ERROR,"AimLab","GL: %s",state.gl->error.c_str());
         return JNI_FALSE;
@@ -49,7 +50,7 @@ extern "C" JNIEXPORT jint JNICALL LOFT(drawFrame)(JNIEnv*,jclass,jlong h,jfloat 
     auto& s=session(h);UI& game=s.ui;
     game.frame(delta);
     if(s.gl)s.gl->render(game);
-    int packed=(fpsLimit(game.cfg.rate)<<16)|(game.cfg.quality<<8)|game.sounds;
+    int packed=(fpsLimit(game.cfg.rate)<<16)|(game.cfg.gear<<10)|(game.cfg.quality<<8)|game.sounds;
     game.sounds=0;
     return packed;
 }
