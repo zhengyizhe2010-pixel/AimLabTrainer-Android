@@ -37,6 +37,8 @@ adb shell input keyevent 82
 adb shell settings put system screen_off_timeout 180000
 adb shell wm size 720x1560
 adb shell wm density 300
+# Acknowledge the one-time Android navigation tip on the disposable AVD only.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
 apk=out/AimLabTrainer-v2.0-Preview.apk
 sha256sum "$apk"
@@ -62,9 +64,17 @@ sleep 2
 take options
 adb shell input tap "$((w/2+h*211/720))" "$((h*575/720))"
 sleep 2
+# Some system images ignore the setting above and show the navigation
+# tutorial on the second screen. Only dismiss the visible Android "Got it".
+adb shell uiautomator dump /sdcard/loft-nav.xml >/dev/null 2>&1 || true
+if adb exec-out cat /sdcard/loft-nav.xml 2>/dev/null | grep -F 'text="Got it"' >/dev/null; then
+    adb shell input tap "$((w/2+h*358/720))" "$((h*355/720))"
+    sleep 2
+fi
 take editor
 adb shell input swipe "$((w*875/1000))" "$((h*679/1000))" "$((w*840/1000))" "$((h*540/1000))" 600
 sleep 1
+take dragged
 adb shell input tap "$((w/2+h*385/720))" "$((h*55/720))"
 sleep 2
 take changed
@@ -72,5 +82,17 @@ adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.RangeActivity"
 sleep 5
 take reopened
+# A tap at the saved position should score even after process death.
+adb shell input tap "$((w*840/1000))" "$((h*540/1000))"
+sleep 2
+take second-hit
+adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
+sleep 2
+take modes
+adb shell input tap "$((w/2-h*298/720))" "$((h*288/720))"
+adb shell input tap "$((w/2+h*141/720))" "$((h*365/720))"
+adb shell input tap "$((w/2+h*161/720))" "$((h*550/720))"
+sleep 2
+take moving
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
 if grep -E 'AimLab|FATAL EXCEPTION' smoke/errors.txt; then exit 1; fi
