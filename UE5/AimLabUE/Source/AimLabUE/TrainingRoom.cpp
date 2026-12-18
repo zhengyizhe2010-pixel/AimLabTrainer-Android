@@ -11,11 +11,12 @@ ATrainingRoom::ATrainingRoom()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
     if (!CubeMesh.Succeeded()) return;
 
-    auto AddBox = [this, CubeMesh](const TCHAR* Name, FVector Location, FVector Scale)
+    UStaticMesh* Cube = CubeMesh.Object;
+    auto AddBox = [this, Cube](const TCHAR* Name, FVector Location, FVector Scale)
     {
         UStaticMeshComponent* Box = CreateDefaultSubobject<UStaticMeshComponent>(FName(Name));
         Box->SetupAttachment(RootComponent);
-        Box->SetStaticMesh(CubeMesh.Object);
+        Box->SetStaticMesh(Cube);
         Box->SetRelativeLocation(Location);
         Box->SetRelativeScale3D(Scale);
         Box->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
