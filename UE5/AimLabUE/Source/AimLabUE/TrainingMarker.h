@@ -5,6 +5,7 @@
 
 namespace Loft { struct Scene; }
 class UStaticMesh;
+class UProceduralMeshComponent;
 class UMaterialInterface;
 class UInstancedStaticMeshComponent;
 
@@ -19,6 +20,9 @@ public:
     bool bArchitecture=false;
     void Submit(const Loft::Scene& Scene);
 private:
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> CharacterSurface;
+    UPROPERTY() TMap<uint32, TObjectPtr<UMaterialInterface>> CharacterMaterials;
+    void SubmitSurface(const Loft::Scene& Scene);
     UPROPERTY() TObjectPtr<UStaticMesh> Cube;
     UPROPERTY() TObjectPtr<UStaticMesh> Cylinder;
     UPROPERTY() TObjectPtr<UStaticMesh> Sphere;

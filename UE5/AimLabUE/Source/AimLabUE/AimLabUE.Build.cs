@@ -7,7 +7,7 @@ public class AimLabUE : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new string[]
         {
-            "Core", "CoreUObject", "Engine", "InputCore", "AudioMixer"
+            "Core", "CoreUObject", "Engine", "InputCore", "AudioMixer", "ProceduralMeshComponent"
         });
     }
 }

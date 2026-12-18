@@ -1,5 +1,6 @@
 #include "TrainingMarker.h"
 #include "RangeScene.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
@@ -56,6 +57,7 @@ UInstancedStaticMeshComponent* UTrainingMarker::PoolFor(uint32 Key)
 
 void UTrainingMarker::Submit(const Loft::Scene& Scene)
 {
+    SubmitSurface(Scene);
     for (auto& Pair:Frames) Pair.Value.Reset();
     for (const Loft::Solid& Piece:Scene.solids)
     {
@@ -78,5 +80,73 @@ void UTrainingMarker::Submit(const Loft::Scene& Scene)
         {
             Inst->BatchUpdateInstancesTransforms(0,Transforms,true,true,true);
         }
+    }
+}
+
+void UTrainingMarker::SubmitSurface(const Loft::Scene& Scene)
+{
+    if (Scene.triangles.empty())
+    {
+        if (CharacterSurface && CharacterSurface->GetNumSections()) CharacterSurface->ClearAllMeshSections();
+        return;
+    }
+    if (!CharacterSurface)
+    {
+        CharacterSurface=NewObject<UProceduralMeshComponent>(GetOwner());
+        CharacterSurface->SetupAttachment(this);
+        CharacterSurface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        CharacterSurface->SetCanEverAffectNavigation(false);
+        CharacterSurface->SetMobility(EComponentMobility::Movable);
+        CharacterSurface->RegisterComponent();
+    }
+    struct FPart
+    {
+        TArray<FVector> Vertices;
+        TArray<FVector> Normals;
+        TArray<int32> Indices;
+    };
+    TMap<uint32,FPart> Groups;
+    for (const auto& Vertex:Scene.triangles)
+    {
+        const uint32 Tint=Vertex.tint&0xffffffu;
+        FPart& Part=Groups.FindOrAdd(Tint);
+        int32 Index=Part.Vertices.Add(InWorld(Vertex.p));
+        Part.Normals.Add(InWorld(Vertex.n));
+        if (Index%3==2)
+        {
+            Part.Indices.Add(Index-2);
+            Part.Indices.Add(Index);
+            Part.Indices.Add(Index-1);
+        }
+    }
+    int32 Section=0;
+    if (CharacterSurface->GetNumSections()!=Groups.Num()) CharacterSurface->ClearAllMeshSections();
+    for (const auto& Pair:Groups)
+    {
+        const auto& Part=Pair.Value;
+        const FProcMeshSection* Existing=CharacterSurface->GetProcMeshSection(Section);
+        if (Existing && Existing->ProcVertexBuffer.Num()==Part.Vertices.Num())
+        {
+            CharacterSurface->UpdateMeshSection(Section,Part.Vertices,Part.Normals,
+                TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>());
+        }
+        else
+        {
+            CharacterSurface->CreateMeshSection(Section,Part.Vertices,Part.Indices,Part.Normals,
+                TArray<FVector2D>(),TArray<FColor>(),TArray<FProcMeshTangent>(),false);
+        }
+        if (Surface)
+        {
+            const uint32 Key=Pair.Key;
+            if (!CharacterMaterials.Contains(Key))
+            {
+                auto* ColorMaterial=UMaterialInstanceDynamic::Create(Surface,CharacterSurface);
+                FColor Source((Key>>16)&255,(Key>>8)&255,Key&255);
+                ColorMaterial->SetVectorParameterValue(TEXT("Color"),FLinearColor::FromSRGBColor(Source));
+                CharacterMaterials.Add(Key,ColorMaterial);
+            }
+            CharacterSurface->SetMaterial(Section,CharacterMaterials[Key].Get());
+        }
+        ++Section;
     }
 }
