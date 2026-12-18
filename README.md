@@ -17,3 +17,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 推送到 `main` 后，Actions 会自动构建 APK。也可以在 Actions 页面手动运行 `Build AimLab APK`。完成后从该次运行的 Artifacts 下载 `AimLabTrainer-debug-v1.1`。
 
 本项目使用独立仓库，与 SparkAuto 完全分开。
+
+
+## Build trigger
+The APK build workflow is enabled for pushes to `main`.
