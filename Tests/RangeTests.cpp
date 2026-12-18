@@ -59,6 +59,21 @@ int main(){
         }
         ui.open(Live);
     }
+    // Reproduce the emulator exercise using the 1560 x 720 touch positions.
+    UI android;android.resize(1560,720);
+    auto tap=[&](int x,int y){android.touch(0,0,float(x),float(y));android.touch(0,2,0,0);};
+    tap(1317,55);assert(android.screen==Sessions);
+    tap(482,347);tap(921,365);tap(941,550);
+    assert(android.screen==Live && android.mode==Strafe && android.seconds==30);
+    float fromY=android.marks[1].p.y;
+    android.advance(.25f);assert(android.marks[1].p.y!=fromY);
+    android.touch(0,0,210,548);android.touch(0,1,374,548);android.advance(.25f);
+    assert(android.pos.y>30);android.touch(0,2,0,0);
+    tap(780,657);assert(android.screen==Loadout);
+    tap(1071,555);assert(android.screen==Live && android.cfg.gear==2);
+    float afterRight=android.pos.y;
+    android.touch(0,0,210,548);android.touch(0,1,46,548);android.advance(.25f);
+    assert(android.pos.y<afterRight);android.touch(0,2,0,0);
     Scene scene;scene.hall();assert(scene.solids.size()>750);
     std::printf("Hall: %zu static components\n",scene.solids.size());
     for(int i=0;i<3;i++){ui.switchTo(i);scene.handheld(ui);assert(scene.solids.size()>30);}

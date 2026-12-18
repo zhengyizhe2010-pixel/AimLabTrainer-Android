@@ -89,10 +89,25 @@ take second-hit
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
 sleep 2
 take modes
-adb shell input tap "$((w/2-h*298/720))" "$((h*288/720))"
+adb shell input tap "$((w/2-h*298/720))" "$((h*347/720))"
 adb shell input tap "$((w/2+h*141/720))" "$((h*365/720))"
 adb shell input tap "$((w/2+h*161/720))" "$((h*550/720))"
 sleep 2
 take moving
+sleep 1
+take later
+# Move right on the default joystick and choose the P9 via the bottom bar.
+adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*240/1000))" "$((h*762/1000))" 1100
+sleep 1
+take right
+adb shell input tap "$((w/2))" "$((h*913/1000))"
+sleep 1
+take loadout
+adb shell input tap "$((w/2+h*291/720))" "$((h*555/720))"
+sleep 2
+take sidearm
+adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*30/1000))" "$((h*762/1000))" 1100
+sleep 1
+take left
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
 if grep -E 'AimLab|FATAL EXCEPTION' smoke/errors.txt; then exit 1; fi
