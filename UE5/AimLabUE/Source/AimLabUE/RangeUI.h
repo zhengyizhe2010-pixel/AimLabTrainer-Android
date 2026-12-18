@@ -31,7 +31,7 @@ inline const char* controlName(int i) {
 enum Action {
     Resume=1,ChooseMode,ChooseGear,Setup,OpenEdit,ResetRun,EndRun,Back,Start,
     Less,More,LessADS,MoreADS,Normal,ToggleSound,ToggleFPS,Bigger,Smaller,Brighter,Fainter,Toggle,NextKey,
-    ResetLayout,SaveLayout,FlipBar,PauseNow,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
+    ResetLayout,SaveLayout,FlipBar,PauseNow,ToggleFX,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
 };
 struct UI:Course {
     std::vector<Paint> draw;
@@ -56,7 +56,7 @@ struct UI:Course {
     void frame(float dt){
         gfxTime+=dt;frames++;
         if(gfxTime>=.65f){measured=int(frames/gfxTime+.5f);frames=0;gfxTime=0;}
-        advance(dt);compose();
+        advance(dt);presentFX();compose();
     }
     void releaseAll(){
         for(int& id:finger)id=0;
@@ -99,6 +99,7 @@ struct UI:Course {
             case LessADS:case MoreADS:cfg.ads=std::max(15,std::min(150,cfg.ads+(a==MoreADS?5:-5)));dirty=true;break;
             case Normal:cfg.sensitivity=100;cfg.ads=65;dirty=true;break;
             case ToggleSound:cfg.sound^=1;dirty=true;break;
+            case ToggleFX:cfg.vfx^=1;dirty=true;break;
             case ToggleFPS:cfg.showFps^=1;dirty=true;break;
             case Bigger:case Smaller:b.scale=cap(b.scale+(a==Bigger?.1f:-.1f),.6f,1.6f);break;
             case Brighter:case Fainter:b.alpha=cap(b.alpha+(a==Brighter?.1f:-.1f),.2f,1);break;
@@ -306,7 +307,7 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"选择训练":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"COURTYARD   /   2.1      ANDROID":"COURTYARD   /   2.1      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"COURTYARD   /   2.2      ANDROID":"COURTYARD   /   2.2      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
@@ -329,7 +330,7 @@ struct UI:Course {
             tile(left,y+384,269,53,cfg.sound?"音效   开":"音效   关",ToggleSound,cfg.sound,19);
             tile(left+283,y+384,269,53,cfg.showFps?"显示帧率   开":"显示帧率   关",ToggleFPS,cfg.showFps,19);
             tile(left+566,y+384,290,53,"重置灵敏度",Normal,0,19);
-            text(left,y+486,17,"移动时准星扩散，停下后收拢",Mist,0);
+            tile(left,y+454,409,64,cfg.vfx?"开火特效   标准":"开火特效   柔和",ToggleFX,cfg.vfx,20);
             tile(left+434,y+454,422,64,"自定义触控布局",OpenEdit,2,22);
         }else if(screen==Sessions){
             const char* tips[]={"五个固定位置，命中后重新出现","五个圆靶沿各自轨道往返移动","单个圆靶随机亮起，限时 1.65 秒","交替排列固定靶和移动靶"};

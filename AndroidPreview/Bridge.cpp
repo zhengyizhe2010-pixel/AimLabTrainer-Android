@@ -8,7 +8,7 @@ struct Session {
     UI ui;
     std::unique_ptr<Renderer> gl;
 };
-#define LOFT(name) Java_com_aimlab_trainer_courtyard_RangeActivity_##name
+#define LOFT(name) Java_com_aimlab_trainer_courtyardfx_RangeActivity_##name
 static Session& session(jlong handle){return *reinterpret_cast<Session*>(handle);}
 extern "C" JNIEXPORT jlong JNICALL LOFT(create)(JNIEnv* env,jclass,jbyteArray saved){
     auto* state=new Session;

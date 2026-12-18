@@ -1,4 +1,4 @@
-package com.aimlab.trainer.courtyard;
+package com.aimlab.trainer.courtyardfx;
 
 import android.app.Activity;
 import android.app.AlertDialog;

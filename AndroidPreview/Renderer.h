@@ -53,6 +53,11 @@ struct Batch {
         }
     }
     void upload(const Scene& scene,bool fixed=false){
+        vertices.clear();
+        for(auto& s:scene.solids)expand(s);
+        stream(fixed);
+    }
+    void stream(bool fixed){
         if(!vao){
             glGenVertexArrays(1,&vao);glGenBuffers(1,&vbo);
             glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,vbo);
@@ -61,8 +66,6 @@ struct Batch {
                 glVertexAttribPointer(i,i==3?1:3,GL_FLOAT,GL_FALSE,sizeof(Vertex),(const void*)(uintptr_t(i)*12));
             }
         }
-        vertices.clear();
-        for(auto& s:scene.solids)expand(s);
         count=GLsizei(vertices.size());
         glBindBuffer(GL_ARRAY_BUFFER,vbo);
         glBufferData(GL_ARRAY_BUFFER,count*sizeof(Vertex),vertices.data(),fixed?GL_STATIC_DRAW:GL_STREAM_DRAW);
@@ -70,6 +73,7 @@ struct Batch {
     }
     void render(){glBindVertexArray(vao);glDrawArrays(GL_TRIANGLES,0,count);}
 };
+#include "Effects.h"
 constexpr const char* WorldVS=R"GL(#version 300 es
 layout(location=0) in vec3 at;
 layout(location=1) in vec3 normal;
@@ -102,6 +106,7 @@ in vec3 P,N,C,shadowPosition;
 flat in int material;
 uniform vec3 eye,forward;
 uniform int kind,quality,shadowPass;
+uniform vec3 muzzle,flash;
 uniform highp sampler2D sunDepth;
 out vec4 frag;
 float hash(vec2 p){
@@ -252,12 +257,24 @@ void main(){
  vec3 H=normalize(V+L);
  float sheen=pow(max(dot(n,H),0.),hand?46.:26.);
  color+=spec*(sheen*vis*vec3(1.,.92,.82)+vec3(.28,.36,.43)*(rim+.36*max(n.z,0.)));
+ if(material==20){
+    color+=vec3(1.,.74,.27)*(.175*rim+.73*pow(max(dot(n,H),0.),15.)+.218*max(n.z,0.));
+ }
  if(material==6)color=base*(.84+.18*vis);
  if(material==1)color=C*1.06;
  if(material==18)color=C*.58;
  if(!hand){
     color=mix(color,vec3(.792,.833,.858),smoothstep(420.,5220.,distance(eye,P))*.75);
  }else color+=vec3(.057,.066,.084)*rim;
+ if(flash.x>.001){
+    vec3 d=muzzle-P;
+    float d2=max(dot(d,d),.05);
+    vec3 lightDir=d*inversesqrt(d2);
+    float hot=flash.x/(1.+d2/(hand?772.:3200.));
+    float lit=.16+.84*max(dot(n,lightDir),0.);
+    float edge=pow(max(0.,dot(n,normalize(V+lightDir))),12.);
+    color+=vec3(1.,.435,.136)*hot*((.38+.8*base)*lit+.31*rim+1.07*edge);
+ }
  float v=dot(-V,forward);
  color*=.858+.142*smoothstep(.42,.9,v);
  frag=vec4(color,1.);
@@ -284,6 +301,8 @@ out vec4 frag;
 void main(){frag=vec4(tint.rgb,tint.a*(uv.x<0.?1.:texture(atlas,uv).r));}
 )GL";
 struct Renderer {
+    Particles particles;
+    GLuint fxProgram=0;
     GLuint sunTex=0,sunFbo=0;
     GLuint world=0,flat=0,atlas=0,pixels=0,overlay=0;
     int sx=0,sy=0;
@@ -307,7 +326,7 @@ struct Renderer {
         glDeleteShader(v);glDeleteShader(f);return h;
     }
     void init(const unsigned char* bytes,const int* ids,const float* advances,int count){
-        world=program(WorldVS,WorldFS);flat=program(FlatVS,FlatFS);
+        world=program(WorldVS,WorldFS);flat=program(FlatVS,FlatFS);fxProgram=program(ParticleVS,ParticleFS);
         glGenTextures(1,&atlas);glBindTexture(GL_TEXTURE_2D,atlas);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
@@ -399,9 +418,14 @@ struct Renderer {
         auto view=ui.view();vec("eye",ui.eye());vec("forward",view.f);vec("right",view.r);vec("up",view.u);
         glUniform2f(glGetUniformLocation(world,"lens"),float(sy)/sx/ui.tanHalfVertical(),1/ui.tanHalfVertical());
         glUniform1i(glGetUniformLocation(world,"quality"),ui.cfg.quality);
+        const auto pose=ui.pose();
+        vec("muzzle",pose.muzzle+pose.frame.f*4+pose.frame.u*2);
+        vec("flash",{ui.heat(),0,0});
         int kind=glGetUniformLocation(world,"kind");
         glUniform1i(kind,0);room.render();glUniform1i(kind,1);targets.render();
-        glClear(GL_DEPTH_BUFFER_BIT);glUniform1i(kind,2);weapon.render();
+        particles.draw(ui,fxProgram,false);
+        glUseProgram(world);glClear(GL_DEPTH_BUFFER_BIT);glUniform1i(kind,2);weapon.render();
+        particles.draw(ui,fxProgram,true);
         glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(flat);glUniform2f(glGetUniformLocation(flat,"viewport"),ui.width,ui.height);
         glBindTexture(GL_TEXTURE_2D,atlas);glBindVertexArray(overlay);glBindBuffer(GL_ARRAY_BUFFER,pixels);

@@ -40,12 +40,12 @@ adb shell wm density 300
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.1-Courtyard.apk
+apk=out/AimLabTrainer-v2.2-Courtyard.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.courtyard
+app=com.aimlab.trainer.courtyardfx
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 7
+sleep 12
 take() {
     adb exec-out screencap -p > "smoke/$1.png"
     adb shell pidof "$app"
@@ -88,12 +88,23 @@ sleep 2
 take changed
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 5
+sleep 11
 take reopened
 # A tap at the saved position should score even after process death.
 adb shell input tap "$((w*840/1000))" "$((h*540/1000))"
 sleep 2
 take second-hit
+# Exercise the complete visual effects path including overlapping shots.
+fx_x=$((w*840/1000))
+fx_y=$((h*540/1000))
+adb shell input swipe "$fx_x" "$fx_y" "$fx_x" "$fx_y" 5600 &
+hold=$!
+sleep .56
+take burst
+sleep .18
+take effects
+wait "$hold"
+sleep 1
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
 sleep 2
 take modes

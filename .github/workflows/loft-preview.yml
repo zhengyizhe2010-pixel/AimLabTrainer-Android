@@ -1,4 +1,4 @@
-name: AimLab 2.1 courtyard gameplay and Android build
+name: AimLab 2.2 courtyard effects and Android build
 on:
   push:
     branches: [ue5-prototype]
@@ -29,8 +29,8 @@ jobs:
           bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimLabTrainer-v2.1-Courtyard
-          path: AndroidPreview/out/AimLabTrainer-v2.1-Courtyard.apk
+          name: AimLabTrainer-v2.2-Courtyard
+          path: AndroidPreview/out/AimLabTrainer-v2.2-Courtyard.apk
           if-no-files-found: error
       - name: Test the exact ARM64 package on a fresh Android 15 emulator
         timeout-minutes: 10

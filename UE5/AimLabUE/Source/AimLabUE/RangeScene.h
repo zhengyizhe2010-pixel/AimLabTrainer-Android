@@ -305,28 +305,44 @@ struct Scene {
             face(-5,.225f,1.3f,0x482721,false);
         }
         impressions(c);
-        if(c.impactLife>0)for(int i=0;i<12;i++){
-            float t=1-c.impactLife/.245f,phi=Tau*i/12+t*.38f;
-            V p=c.impact+normalAxes(c.hitNormal).apply({std::sin(phi)*t*46,std::cos(phi)*t*48,t*32})-V{0,0,26*t*t};
-            box(p,V{4,2,7}*(1-t),i%3?0xe2bc80:0xffedb0,Axes::rotation(phi,t*7),i%3==0);
+        for(const auto& fx:c.events)if(fx.serial)fragments(fx,c.visualTime-fx.birth);
+    }
+    void casing(const ShotFX& fx,float t){
+        if(t<0||t>.52f)return;
+        bool small=fx.gear==2;
+        V speed=fx.pose.frame.apply({-22.f+fx.rnd(0)*33,115.f+fx.rnd(2)*48,128.f+fx.rnd(1)*55});
+        V p=fx.pose.side+speed*t-V{0,0,515*t*t};
+        float len=small?1.87f:2.94f;
+        Axes a=fx.pose.frame.local(Axes::rotation(t*25+fx.rnd(4),Tau*.20f+t*(20+37*fx.rnd(3)),t*13));
+        V end=a.u*(len*.5f);
+        tube(p,1.04f,len,Brass|0xae742b,a);
+        tube(p-end,1.17f,.20f,Brass|0xc18b3d,a);
+        tube(p-end+a.u*.28f,1.05f,.13f,0x603c16,a);
+        tube(p+end,1.08f,.13f,Brass|0xdcbc76,a);
+        tube(p+end+a.u*.092f,.84f,.097f,0x230e04,a);
+    }
+    void fragments(const ShotFX& fx,float t){
+        if(t<0||t>.42f||fx.material<0)return;
+        Axes plane=normalAxes(fx.normal);
+        bool metal=fx.plate||fx.material==12;
+        for(int i=0;i<(metal?6:12);i++){
+            float q=fx.rnd(47+i)*Tau,u=t+.005f,life=.15f+.24f*fx.rnd(27+i);
+            if(u>=life)continue;
+            float v=22+fx.rnd(64+i)*157;
+            V vec=plane.apply({std::sin(q)*v,std::cos(q)*v,42.f+fx.rnd(83+i)*131.f});
+            V p=fx.impact+vec*u-V{0,0,402*u*u};
+            if((p-fx.impact).dot(fx.normal)<0)continue;
+            uint32_t tint=metal?0xffc960:(fx.material==2?0xaa5137:fx.material==7?0xbf8446:0xcaba9e);
+            float size=(.88f+fx.rnd(114+i)*2.55f)*(1-u/life);
+            box(p,V{1.5f,.68f,1}*size,tint,Axes::rotation(q+t*19,t*29,t*6),metal&&t<.08f);
         }
     }
     // Art-directed view models, built in camera space. No game assets are imported.
     void handheld(const Course& c){
         solids.clear();
         bool ak=c.cfg.gear==1,pistol=c.cfg.gear==2;
-        float time=c.visualTime,ads=c.focus;
-        float dip=c.refill>0?std::sin(Tau*.5f*c.refill/c.gun().fill):0;
-        float sway=std::sin(c.walk)*c.speed;
-        float rest=c.stow*30+dip*8;
-        float kick=std::min(c.flare*13,1.f);
-        float x=(pistol?43:42)-kick*2.1f;
-        float y=(pistol?14.4f:16.7f)*(1-ads)+sway*.57f;
-        float aimHeight=pistol?5.5f:(ak?6.9f:8.1f);
-        float z=(-15.3f+.19f*std::sin(2.2f*time)+.58f*sway)*(1-ads)-ads*aimHeight-rest;
-        root=c.eye()+c.view().apply({x,y,z});
-        frame=c.view().local(Axes::rotation((pistol?-.095f:-.15f)*(1-ads)+dip*.22f,
-              .068f*(1-ads)+c.kick*.99f+dip*.37f,-.031f*(1-ads)-dip*.92f));
+        const auto v=c.pose();root=v.root;frame=v.frame;
+        const float recoil=cap(c.flare/.07f,0,1);
         constexpr uint32_t black=Steel|0x161b1e,gunmetal=Steel|0x363b40,
             iron=Steel|0x52585b,bright=Steel|0x92938f,grip=Rubber|0x262829,
             glove=Leather|0x473c32,seam=Fabric|0x776347,cloth=Fabric|0x575742,
@@ -369,9 +385,10 @@ struct Scene {
         oval({.31f,-2.62f,-2.55f},{8,2.8f,3.54f},glove,Axes::rotation(.14f,.29f));
         float tip=pistol?15.9f:ak?50.f:47.f;
         if(pistol){
-            bevel(-4.6f,15.2f,4.52f,3.74f,1.5f,gunmetal);
             bevel(-4.1f,14.7f,4.01f,2.75f,-1.16f,grip);
-            barrel(14.1f,tip,1.05f,1.72f,black);
+            barrel(12.7f,tip,1.05f,1.72f,black);
+            size_t slide=solids.size();
+            bevel(-4.6f,15.2f,4.52f,3.74f,1.5f,gunmetal);
             box({7.65f,-.42f,3.38f},{4.5f,2.13f,.14f},black);
             box({7.8f,-.32f,3.436f},{3.7f,1.75f,.09f},iron);
             box({-4.73f,0,1.38f},{.47f,3.12f,2.86f},black);
@@ -385,6 +402,9 @@ struct Scene {
             }
             box({14.4f,0,4.13f},{1.08f,.68f,1.57f},black);
             tube({13.77f,0,4.64f},.395f,.19f,0xff9151,axis,true);
+            for(size_t i=slide;i<solids.size();i++){
+                solids[i].p=solids[i].p-frame.f*(recoil*1.9f);
+            }
             bolt(3,-2.05f,-1.12f,.73f);
         }else{
             bevel(-9,14,5.54f,5.94f,-.11f,ak?gunmetal:black);
@@ -396,8 +416,8 @@ struct Scene {
             box({7,-2.83f,-.97f},{5,.31f,1.38f},iron);
             for(int j=0;j<6;j++)box({5.18f+j*.65f,-3.009f,-.97f},{.27f,.13f,1.28f},black);
             for(int j=0;j<3;j++)box({.75f,-2.848f,-.69f-.281f*j},{2.8f-.65f*j,.115f,.103f},bright);
-            box({-1.32f,-2.92f,-.8f},{2.4f,.47f,.54f},gunmetal,Axes::rotation(0,-.32f));
-            box({-1.32f,-3.21f,-.78f},{.4f,.12f,.28f},0xaf4e32);
+            box({-1.32f-recoil*3,-2.92f,-.8f},{2.4f,.47f,.54f},gunmetal,Axes::rotation(0,-.32f));
+            box({-1.32f-recoil*3,-3.21f,-.78f},{.4f,.12f,.28f},0xaf4e32);
             for(int i=0;i<(ak?6:3);i++){
                 float t=i*.188f;
                 box({9+(ak?5*t*t:0),0,-3-i*1.98f},{7.2f,4.56f,2.68f},grip,Axes::rotation(0,ak?t*.49f:.17f));
@@ -466,13 +486,8 @@ struct Scene {
             oval({20.21f,-3.84f,1.08f},{9.8f,2.69f,2.66f},glove,Axes::rotation(.032f,.078f));
             oval({23,-4.97f,1.19f},{3.92f,.59f,1.92f},seam,Axes::rotation(0,.08f));
         }
-        if(c.flare>.018f){
-            float s=(c.flare-.018f)/.052f;
-            oval({tip+5,0,1.14f},V{21,8,8}*s,0xffbf51);
-            tube({tip+3,0,1.13f},5*s,14*s,0xfff4c8,axis,true);
-            for(int i=0;i<5;i++)box({tip+6,0,1.15f},V{2.42f,1.1f,18}*s,0xffca6d,Axes::rotation(0,.99f,i*1.21f),true);
-        }
         root={};frame={};
+        for(const auto& fx:c.events)if(fx.serial)casing(fx,c.visualTime-fx.birth);
     }
 };
 } // namespace Loft

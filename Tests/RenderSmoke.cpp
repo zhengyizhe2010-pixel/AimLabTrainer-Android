@@ -7,6 +7,8 @@ using GLuint=unsigned;using GLint=int;using GLenum=unsigned;using GLsizei=int;
 #define GL_ARRAY_BUFFER 0x8892
 #define GL_FLOAT 0x1406
 #define GL_FALSE 0
+#define GL_TRUE 1
+#define GL_ONE 1
 #define GL_STATIC_DRAW 0x88E4
 #define GL_STREAM_DRAW 0x88E0
 #define GL_TRIANGLES 4
@@ -61,7 +63,7 @@ void glTexImage2D(unsigned,int,int,int,int,int,unsigned,unsigned,const void*);
 void glViewport(int,int,int,int);void glEnable(unsigned);void glDisable(unsigned);
 void glClearColor(float,float,float,float);void glClear(unsigned);void glUseProgram(unsigned);
 int glGetUniformLocation(unsigned,const char*);void glUniform1i(int,int);void glUniform3f(int,float,float,float);void glUniform2f(int,float,float);
-void glBlendFunc(unsigned,unsigned);unsigned glGetError();void glReadPixels(int,int,int,int,unsigned,unsigned,void*);
+void glDepthMask(unsigned char);void glBlendFunc(unsigned,unsigned);unsigned glGetError();void glReadPixels(int,int,int,int,unsigned,unsigned,void*);
 }
 #include "Renderer.h"
 int main(int argc,char** argv){
@@ -110,5 +112,12 @@ int main(int argc,char** argv){
     ui.start(Loft::Still,0);ui.pos={366,143,0};ui.pitch=.02f;ui.yaw=-.32f;
     for(int k=0;k<12;k++){ui.pitch=.02f+std::cos(1.432f*k)*.022f;ui.yaw=-.445f+std::sin(1.9f*k)*.043f;ui.emitPulse();ui.advance(.25f);}
     ui.zoom=true;ui.pitch=.02f;ui.yaw=-.431f;ui.advance(.25f);snap("wall");
+    ui.start(Loft::Still,0);ui.clock=5;ui.emitPulse();ui.advance(.014f);snap("flash");ui.advance(.07f);snap("smoke");
+    ui.start(Loft::Still,0);ui.pitch=-.42f;ui.emitPulse();ui.advance(.083f);snap("dust");
+    ui.start(Loft::Still,0);ui.zoom=true;ui.advance(.25f);ui.advance(.25f);ui.emitPulse();ui.advance(.016f);snap("scope-fire");
+    ui.switchTo(2);ui.start(Loft::Still,0);ui.emitPulse();ui.advance(.008f);snap("side-fire");
+    ui.switchTo(1);ui.start(Loft::Still,0);ui.firing=true;ui.emitPulse();
+    for(int i=0;i<6;i++)ui.advance(.168f);
+    snap("ak-fire");
     std::puts("GLES frames OK");
 }

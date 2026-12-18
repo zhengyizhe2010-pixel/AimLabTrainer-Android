@@ -1,15 +1,15 @@
-# AimLab Trainer 2.1 · 红瓦庭院
+# AimLab Trainer 2.2 · 红瓦庭院
 
-面向 Android 横屏设备的独立离线游戏。版本号 2.1，内部版本 210。游戏只处理自己场景里的圆靶和建筑表面。第一人称模型、场地和交互均为原创。三组发射音效来自 CC0 录音，混音及来源见[声音说明](../../AUDIO.md)。
+面向 Android 横屏设备的独立离线游戏。版本号 2.2，内部版本 220。游戏只处理自己场景里的圆靶和建筑表面。第一人称模型、场地和交互均为原创。三组发射音效来自 CC0 录音，混音及来源见[声音说明](../../AUDIO.md)。
 
 ## 两个项目
 
 | 目录 | 包名 | 作用 |
 | --- | --- | --- |
 | `UE5/AimLabUE` | `com.aimlab.trainer.ue5` | UE 5.8 C++ 工程，使用引擎的相机、实例化网格、灯光、HUD 和本地存档 |
-| `AndroidPreview` | `com.aimlab.trainer.courtyard` | 独立的 Android 试玩包，C++ / OpenGL ES 3.0 渲染，直接使用同一套玩法、布局和几何数据 |
+| `AndroidPreview` | `com.aimlab.trainer.courtyardfx` | 独立的 Android 试玩包，C++ / OpenGL ES 3.0 渲染，直接使用同一套玩法、布局和几何数据 |
 
-1.x 的包名为 `com.aimlab.trainer`，2.0 试玩版为 `com.aimlab.trainer.preview`。2.1 庭院版可以与两者并存，不共享布局和成绩。CI 默认使用临时测试签名，每次构建都会变更。覆盖安装要求包名、签名一致且版本号合适。
+1.x 的包名为 `com.aimlab.trainer`，2.0 试玩版为 `com.aimlab.trainer.preview`，2.1 测试包为 `com.aimlab.trainer.courtyard`。2.2 庭院版可以与之前的版本并存，不共享布局和成绩。CI 默认使用临时测试签名，每次构建都会变更。覆盖安装要求包名、签名一致且版本号合适。
 
 UE 工程目前是待 Unreal Build Tool 编译验证的源代码。仓库托管的 Android 工作流只生成独立试玩 APK。两个渲染器的光照、字体、材质和性能可能不同。
 
@@ -18,6 +18,7 @@ UE 工程目前是待 Unreal Build Tool 编译验证的源代码。仓库托管�
 进入庭院后，拖动左下摇杆移动，在空白处划动转向。右侧带橙色圆点的大按键负责发射，手指按住后仍可划动转向。左侧小发射键可以与右手转向配合使用。右上圆环切换开镜，右下上下箭头控制跳跃和蹲下。左侧双箭头快切装备，底部装备栏打开选择界面。
 
 - M4 夜巡与 AK 胡桃可按住连发。P9 玄铁每次点按发射一次。移动和跳跃会增加虚拟散布，准星随之张开。停稳时恢复中心判定，镜头有短暂回弹。所有参数仅用于游戏手感。
+- 原生版会显示短促的枪口火光、金属反光、翻转的弹壳和逐渐散开的烟雾。金属靶会迸出火星，砖墙与地面会溅出细碎颗粒并扬尘。「设置」里的「开火特效」可切换到柔和模式，降低亮度和火星强度。
 - 每局保留最近 80 个弹印。击中靶面会在对应位置留下印记，复位后仍可见，并随移动靶一起运动。墙面、地砖和门板的印记固定在命中位置。天空和树冠不留印记。开新局会清空弹印。
 - 可移动区域是室外庭院。红瓦住宅、车库和二楼窗台用作场景边界和背景。
 - 点右上角「模式」选择固定、移动、反应、混合四类圆靶。可选不限时、30 秒或 60 秒。反应靶每次只亮一个，亮起 1.65 秒后换位。
@@ -30,7 +31,7 @@ UE 工程目前是待 Unreal Build Tool 编译验证的源代码。仓库托管�
 
 `RangeCore.h` 处理移动、散布、表面相交、弹印、镜头、模式与计分。 `RangeScene.h` 构造住宅、院墙、植被、移动圆靶和三套第一人称装备。 `RangeUI.h` 统一布局编辑、触摸命中和界面绘制。
 
-默认地图使用 `/Engine/Maps/Entry`。游戏模式负责创建出生点。角色启动时创建庭院，用引擎基础网格和材质构建场景，不需要手工放置物件。Android 原生试玩版的砖石、玻璃、枝叶等由专用 OpenGL ES 着色器绘制，UE 工程使用基础着色材质。编辑器可用鼠标模拟单指触摸，完整多指操作需在触屏设备上验证。
+默认地图使用 `/Engine/Maps/Entry`。游戏模式负责创建出生点。角色启动时创建庭院，用引擎基础网格和材质构建场景，不需要手工放置物件。Android 原生试玩版的砖石、玻璃、枝叶等由专用 OpenGL ES 着色器绘制，UE 工程使用基础着色材质和动态点光源，复用弹壳、碎屑与弹印的位置计算。原生版的半透明烟尘与火焰着色器位于 `AndroidPreview/Effects.h`。编辑器可用鼠标模拟单指触摸，完整多指操作需在触屏设备上验证。
 
 准备带 Android 平台支持的 UE 5.8 和对应工具链，可参考 [Epic Android 开发要求](https://dev.epicgames.com/documentation/en-us/unreal-engine/android-development-requirements-for-unreal-engine?application_version=5.8)。在当前目录执行下列命令，路径请指向包含 Engine 子目录的安装根目录。
 
@@ -50,7 +51,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -IUE5/AimLabUE/Source/AimLabU
 bash AndroidPreview/build.sh
 ```
 
-输出位于 `AndroidPreview/out/AimLabTrainer-v2.1-Courtyard.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
+输出位于 `AndroidPreview/out/AimLabTrainer-v2.2-Courtyard.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
 
 在带有 Mesa、Pillow 与 Noto Sans CJK 的 Linux 环境上，可进行离屏渲染测试。输出包含默认视角、开镜、墙面与靶面弹印等 PPM 画面。
 

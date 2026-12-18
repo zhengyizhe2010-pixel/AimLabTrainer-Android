@@ -56,14 +56,14 @@ struct Layout {
     };
 };
 struct Profile {
-    uint32_t format=0x414c3210u;
-    int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0;
+    uint32_t format=0x414c3220u;
+    int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0,vfx=1;
     int best[Modes][2]={};
     Layout layouts[3];
     bool valid() const {
-        if(format!=0x414c3210u || quality<0 || quality>2 || rate<0 || rate>4 ||
+        if(format!=0x414c3220u || quality<0 || quality>2 || rate<0 || rate>4 ||
            sensitivity<20 || sensitivity>200 || ads<15 || ads>150 || slot<0 || slot>2 || gear<0 || gear>2 ||
-           (sound&~1) || (showFps&~1)) return false;
+           (sound&~1) || (showFps&~1) || (vfx&~1)) return false;
         for(const auto& m:best) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& l:layouts) for(const auto& k:l.key)
             if(!(k.x>=0 && k.x<=1 && k.y>=0 && k.y<=1 && k.scale>=.59f &&
@@ -81,7 +81,7 @@ enum Finish : uint32_t {
     Brick=2u<<24, Plaster=3u<<24, Tile=4u<<24, Paving=5u<<24, Glass=6u<<24,
     Timber=7u<<24, Leaves=8u<<24, Lawn=9u<<24, Stone=10u<<24, Slats=11u<<24,
     Steel=12u<<24, Bark=13u<<24, Sky=14u<<24, Rubber=15u<<24, Fabric=16u<<24,
-    Leather=17u<<24, Ash=18u<<24, Trunk=19u<<24
+    Leather=17u<<24, Ash=18u<<24, Trunk=19u<<24, Brass=20u<<24
 };
 struct Solid {
     V p,size;
@@ -96,13 +96,66 @@ struct Impression {
     uint32_t material=0;
     float width=0;
 };
+// Every effect keeps its own origin. Turning after a shot must not drag
+// the previous cloud, ejected casing or fragments around with the camera.
+struct Pose {
+    V root,muzzle,side;
+    Axes frame;
+};
+struct ShotFX {
+    Pose pose;
+    V impact,normal;
+    float birth=-10,aim=0;
+    int gear=0,material=-1,serial=0;
+    bool plate=false;
+    float rnd(int lane) const{
+        uint32_t h=uint32_t(serial)*0x73b92717u+(uint32_t(lane)+177u)*0x85ebca6bu;
+        h^=h>>15;h*=0x2c1b3c6du;h^=h>>12;h*=0x297a2d39u;h^=h>>15;
+        return float(h>>8)/16777216.f;
+    }
+};
 struct Course {
     std::vector<Solid> walls;
     static constexpr int maxMarks=80;
     Impression scars[maxMarks];
     int count=0,cursor=0;
     uint32_t scatterSeed=0xb367a691u;
-    V hitNormal;
+    static constexpr int maxFX=8;
+    ShotFX events[maxFX];
+    int displayed=0;
+    Pose pose()const{
+        const bool pistol=cfg.gear==2,ak=cfg.gear==1;
+        float dip=refill>0?std::sin(Tau*.5f*refill/gun().fill):0;
+        float sway=std::sin(walk)*speed;
+        float rest=stow*30+dip*8;
+        float recoil=std::min(flare*13,1.f);
+        float x=(pistol?43:42)-recoil*2.1f;
+        float y=(pistol?14.4f:16.7f)*(1-focus)+sway*.57f;
+        float aimHeight=pistol?5.5f:(ak?6.9f:8.1f);
+        float z=(-15.3f+.19f*std::sin(2.2f*visualTime)+.58f*sway)*(1-focus)-focus*aimHeight-rest;
+        Pose v;
+        v.root=eye()+view().apply({x,y,z});
+        v.frame=view().local(Axes::rotation((pistol?-.095f:-.15f)*(1-focus)+dip*.22f,
+              .068f*(1-focus)+kick*.99f+dip*.37f,-.031f*(1-focus)-dip*.92f+recoil*.014f));
+        v.muzzle=v.root+v.frame.apply({pistol?15.9f:(ak?50.f:47.f),0,pistol?1.72f:1.1f});
+        v.side=v.root+v.frame.apply({pistol?5.6f:8.2f,pistol?2.3f:2.9f,pistol?2.2f:1.7f});
+        return v;
+    }
+    const ShotFX& lastFX()const{return events[shots%maxFX];}
+    float heat()const{
+        if(!shots || cfg.gear!=lastFX().gear)return 0;
+        float t=visualTime-lastFX().birth;
+        float k=cap((.073f-t)/.060f,0,1);
+        return k*k*(cfg.vfx?1.f:.18f);
+    }
+    // Guarantee a visible first frame even if the screen misses a refresh.
+    void presentFX(){
+        if(displayed!=shots && shots>0){
+            auto& newest=events[shots%maxFX];
+            newest.birth=std::max(newest.birth,visualTime-.012f);
+        }
+        displayed=shots;
+    }
     void setWorld(const std::vector<Solid>& solids) {
         walls.clear();
         for (const auto& s:solids) {
@@ -156,7 +209,7 @@ struct Course {
         float size=(target>=0?7.4f:10.6f)*(.9f+.2f*sample());
         scars[cursor]={place,normal,target,finish,size};
         cursor=(cursor+1)%maxMarks;count=std::min(count+1,maxMarks);
-        hitNormal=normal;impact=point;impactLife=.245f;
+
     }
     Profile cfg;
     bool dirty=false;
@@ -175,8 +228,6 @@ struct Course {
     bool bull=false,record=false;
     float latency=0,refill=0,wait=0;
     uint32_t seed=3418739u;
-    V impact;
-    float impactLife=0;
     Course(){ start(Still,0); }
     bool restore(const void* bytes,size_t len) {
         if(len!=sizeof(Profile)||!bytes)return false;
@@ -208,9 +259,10 @@ struct Course {
         m.radius=(mode==Reflex?61.f:55.f);
     }
     void start(int type,int duration) {
+        displayed=0;for(auto& fx:events)fx=ShotFX{};
         count=cursor=0;mode=type;seconds=duration;clock=0;screen=Live;cancel();
         pos=velocity={};yaw=pitch=lift=liftSpeed=walk=speed=0;
-        zoom=duck=record=bull=false;focus=crouch=kick=flare=hit=stow=refill=wait=impactLife=0;
+        zoom=duck=record=bull=false;focus=crouch=kick=flare=hit=stow=refill=wait=0;
         cells=gun().cells;shots=hits=centers=streak=longest=score=missed=0;latency=0;
         lit=2;
         for(int i=0;i<5;i++){marks[i]=Marker{};place(i);marks[i].visible=(mode!=Reflex||i==lit);}
@@ -247,6 +299,7 @@ struct Course {
         if(screen!=Live || wait>0 || refill>0)return;
         if(!cells){reload();return;}
         cells--;shots++;wait=gun().interval;flare=.07f;sound(Emit);
+        int oldCursor=cursor;
         float dist=0; V pt; V ray=pulseRay(); int idx=pick(ray,dist,pt);
         float depth=idx<0?4900.f:(pt.x-eye().x)/ray.x;
         V norm;uint32_t finish=0;
@@ -266,6 +319,15 @@ struct Course {
         float delta=std::min(.068f-kick,gun().bounce*(zoom?.68f:1.f));
         delta=std::min(delta,1.22f-pitch);
         kick+=delta;pitch+=delta;
+        auto& shot=events[shots%maxFX];
+        shot=ShotFX{};
+        shot.pose=pose();shot.birth=visualTime;shot.serial=shots;shot.gear=cfg.gear;shot.aim=focus;
+        if(cursor!=oldCursor){
+            const auto& scar=scars[oldCursor];
+            shot.plate=scar.target>=0;shot.normal=scar.normal;
+            shot.impact=shot.plate?marks[scar.target].p+scar.at:scar.at;
+            shot.material=int(scar.material);
+        }
         if(!cells)reload();
     }
     void finish(){
@@ -298,7 +360,7 @@ struct Course {
         crouch=smooth(crouch,duck?1.f:0.f,12,d);
         focus=smooth(focus,zoom?1.f:0.f,14,d);
         float next=smooth(kick,0,6,d);pitch=cap(pitch+next-kick,-1.22f,1.22f);kick=next;
-        for(float* t:{&flare,&wait,&hit,&impactLife,&stow})*t=std::max(0.f,*t-d);
+        for(float* t:{&flare,&wait,&hit,&stow})*t=std::max(0.f,*t-d);
         if(refill>0){refill=std::max(0.f,refill-d);if(!refill){cells=gun().cells;sound(Select);}}
         for(int i=0;i<5;i++) {
             auto& m=marks[i];place(i);
