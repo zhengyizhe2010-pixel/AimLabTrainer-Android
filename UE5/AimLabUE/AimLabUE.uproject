@@ -1,0 +1,16 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.8",
+  "Category": "Games",
+  "Description": "A mobile first-person indoor spatial reaction trainer with touch movement and luminous target markers.",
+  "Modules": [
+    {
+      "Name": "AimLabUE",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "TargetPlatforms": [
+    "Android"
+  ]
+}
