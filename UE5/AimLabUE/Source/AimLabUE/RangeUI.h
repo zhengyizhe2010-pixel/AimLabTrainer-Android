@@ -26,12 +26,13 @@ inline const char* modeName(int i){
     static const char* names[]={"固定靶","移动靶","反应靶","混合靶"};return names[i];
 }
 inline const char* controlName(int i) {
-    static const char* names[]={"移动","发射","开镜","跳跃","蹲下","换弹","装备","快切","左开火","视角","角色"};return names[i];
+    static const char* names[]={"移动","发射","开镜","跳跃","蹲下","换弹","装备","快切","左开火","视角","角色","飞行"};return names[i];
 }
 enum Action {
     Resume=1,ChooseMode,ChooseGear,Setup,OpenEdit,ResetRun,EndRun,Back,Start,
     Less,More,LessADS,MoreADS,Normal,ToggleSound,ToggleFPS,Bigger,Smaller,Brighter,Fainter,Toggle,NextKey,
-    ResetLayout,SaveLayout,FlipBar,PauseNow,ToggleFX,ShowPlayer,ShowReturn,ShowZoom,ShowNext,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
+    ResetLayout,SaveLayout,FlipBar,PauseNow,ToggleFX,ShowPlayer,ShowReturn,ShowZoom,ShowNext,
+    SkinA=-1,SkinB=-2,FlyStart=-3,FlyExit=-4,FlyBoost=-5,FlyOver=-6,FlyHUD=-7,StickLess=-8,StickMore=-9,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
 };
 struct UI:Course {
     std::vector<Paint> draw;
@@ -69,7 +70,7 @@ struct UI:Course {
     }
     void background(){releaseAll();if(screen==Live)screen=Pause;}
     void back(){
-        if(screen==Inspect)open(Live);
+        if(screen==Inspect||screen==Flight)open(Live);
         else if(screen==Live)open(Pause);
         else if(screen==Edit)open(Options);
         else if(screen==Results){open(Sessions);previous=Results;}
@@ -98,7 +99,13 @@ struct UI:Course {
             case EndRun:releaseAll();finish();break;
             case Less:case More:cfg.sensitivity=std::max(20,std::min(200,cfg.sensitivity+(a==More?5:-5)));dirty=true;break;
             case LessADS:case MoreADS:cfg.ads=std::max(15,std::min(150,cfg.ads+(a==MoreADS?5:-5)));dirty=true;break;
-            case Normal:cfg.sensitivity=100;cfg.ads=65;dirty=true;break;
+            case SkinA:case SkinB:cfg.skinId=a==SkinB;dirty=true;break;
+            case StickLess:case StickMore:cfg.joystick=std::max(50,std::min(210,cfg.joystick+(a==StickMore?5:-5)));dirty=true;break;
+            case FlyStart:case FlyOver:releaseAll();launchFlight(a==FlyOver);break;
+            case FlyExit:open(Live);break;
+            case FlyBoost:flightSpeed=(flightSpeed+1)%3;break;
+            case FlyHUD:releaseAll();cleanView=!cleanView;break;
+            case Normal:cfg.sensitivity=100;cfg.ads=65;cfg.joystick=135;dirty=true;break;
             case ToggleSound:cfg.sound^=1;dirty=true;break;
             case ShowPlayer:orbit=2.43f;inspectHeight=0;inspectionZoom=0;open(Inspect);break;
             case ShowReturn:open(Live);break;
@@ -142,6 +149,48 @@ struct UI:Course {
         return {x,y,r};
     }
     bool down(int i)const{for(int k:finger)if(k==i+1)return true;return false;}
+    void flightHUD(){
+        if(cleanView)return;
+        V offset=flightEye-base();
+        const int dist=int(std::sqrt(offset.dot(offset))*.01f+.5f);
+        rect(30,26,312,74,Ink,.89f);rect(30,26,5,74,Mint);
+        text(52,49,22,"自由飞行   /   FREE CAM",Mint,0);
+        text(52,79,17,"高度 "+num(int(std::round(flightEye.z*.01f)))+" m     距角色 "+num(dist)+" m",Cloud,0);
+        const char* speeds[]={"速度  1X","速度  3X","速度  8X"};
+        tile(width-571,26,138,60,speeds[flightSpeed],FlyBoost,0,20);
+        tile(width-424,26,118,60,"俯瞰",FlyOver,0,20);
+        tile(width-297,26,104,60,"隐藏",FlyHUD,0,20);
+        tile(width-184,26,154,60,"返回角色",FlyExit,1,20);
+        float x=.135f*width,y=.762f*height;
+        ring(x,y,43,81,Ink,.32f);ring(x,y,84,2,Cloud,.74f);
+        ring(x+right*51,y-forward*51,17,31,Mint,.86f);
+        ring(x+right*51,y-forward*51,33,2,Cloud,.8f);
+        for(int i=0;i<2;i++){
+            float X=width-118,Y=height-262+144*i;
+            bool held=down(i?Duck:Jump);
+            ring(X,Y,31,58,Ink,.59f);ring(X,Y,62,2,held?Mint:Cloud,.91f);
+            float sign=i?1.f:-1.f;
+            for(int k:{-1,1})line(X,Y+sign*33,X+15*k,Y+sign*21,3,Mint);
+            text(X,Y-sign*6,22,i?"下降":"上升",held?Mint:Cloud);
+        }
+        rect(width*.5f-258,height-72,516,43,Ink,.76f);
+        text(width*.5f,height-50,18,"左摇杆移动   /   滑动转向   /   隐藏后轻触恢复",Cloud);
+    }
+    void flightStick(float x,float y){
+        float dx=x-width*.135f,dy=height*.762f-y;
+        float d=std::max(6720.f/cfg.joystick,std::sqrt(dx*dx+dy*dy));
+        right=dx/d;forward=dy/d;
+    }
+    void flightTouch(int id,float x,float y){
+        lastX[id]=x;lastY[id]=y;
+        auto inside=[=](float X,float Y,float r){return (X-x)*(X-x)+(Y-y)*(Y-y)<=r*r;};
+        int key=inside(width*.135f,height*.762f,109)?Stick:
+            inside(width-118,height-262,71)?Jump:inside(width-118,height-118,71)?Duck:Controls;
+        if(down(key))return;
+        finger[id]=key+1;
+        if(key==Stick)flightStick(x,y);
+        vertical=float(down(Jump))-float(down(Duck));
+    }
     void touch(int id,int event,float px,float py){
         if(event==3){releaseAll();return;}
         if(id<0||id>=32)return;
@@ -149,6 +198,10 @@ struct UI:Course {
         if(event==0){
             compose();
             for(auto h:taps)if(h.contains(x,y)){act(h.act);return;}
+            if(screen==Flight){
+                if(cleanView)act(FlyHUD);else flightTouch(id,x,y);
+                return;
+            }
             if(screen==Inspect){finger[id]=Controls+2;lastX[id]=x;lastY[id]=y;return;}
             if(screen!=Live&&screen!=Edit)return;
             lastX[id]=x;lastY[id]=y;
@@ -170,6 +223,7 @@ struct UI:Course {
                     case Arsenal:act(ChooseGear);break;
                     case ChangeView:flipView();break;
                     case Showcase:act(ShowPlayer);break;
+                    case Spectator:act(FlyStart);break;
                     case Swap:switchTo((cfg.gear+1)%3);break;
                 }
                 return;
@@ -180,6 +234,10 @@ struct UI:Course {
             float dx=x-lastX[id],dy=y-lastY[id];
             lastX[id]=x;lastY[id]=y;
             if(screen==Inspect){orbit=std::remainder(orbit-dx*.009f,Tau);inspectHeight=cap(inspectHeight+dy*.004f,-.47f,.32f);}
+            else if(screen==Flight){
+                if(i==Stick)flightStick(x,y);
+                if(i==Controls)flyLook(dx,dy);
+            }
             else if(screen==Edit && i<Controls){
                 auto& b=draft.key[i];auto c=area(i);
                 b.x=cap((c.x+dx)/width,0,1);b.y=cap((c.y+dy)/height,0,1);
@@ -190,12 +248,13 @@ struct UI:Course {
         } else if(event==2){
             if(finger[id]==Stick+1)right=forward=0;
             int ended=finger[id]-1;finger[id]=0;
+            if(screen==Flight)vertical=float(down(Jump))-float(down(Duck));
             if(ended==Pulse||ended==LeftFire)firing=down(LeftFire)||down(Pulse);
         }
     }
     void stickAt(float x,float y){
         auto c=area(Stick);float dx=x-c.x,dy=c.y-y;
-        float radius=std::max(.8f*c.r,std::sqrt(dx*dx+dy*dy));
+        float radius=std::max(80.f*c.r/cfg.joystick,std::sqrt(dx*dx+dy*dy));
         right=dx/radius;forward=dy/radius;
     }
     void icon(int i){
@@ -235,6 +294,9 @@ struct UI:Course {
             ring(x,y,r*(i!=Focus?.42f:.51f),.058f*r,fg,a);
             for(int d:{-1,1}){seg(d*.62f,0,d*.31f,0);seg(0,d*.62f,0,d*.31f);}
             if(i!=Focus)ring(x,y,.115f*r,.213f*r,on?Mint:0xffb189,a);
+        }else if(i==Spectator){
+            for(int d:{-1,1}){seg(0,.02f,d*.52f,-.39f);seg(d*.52f,-.39f,d*.14f,-.29f);}
+            seg(0,0,0,-.55f);text(x,y+r*.42f,r*.4f,"飞行",fg);
         }else if(i==ChangeView||i==Showcase){
             if(i==ChangeView){
                 text(x,y-r*.17f,r*.52f,cfg.third?"TPP":"FPP",Mint);
@@ -325,25 +387,25 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"选择训练":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"COURTYARD   /   2.3      ANDROID":"COURTYARD   /   2.3      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"COURTYARD   /   2.37      ANDROID":"COURTYARD   /   2.37      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
             const char* qal[]={"流畅","均衡","高画质"};
             const char* rates[]={"30","45","60","90","120"};
-            text(left,y+130,22,"画质",Cloud,0);row(left+193,y+101,668,3,qal,QualityAt,cfg.quality);
-            text(left,y+210,22,"帧率上限",Cloud,0);row(left+193,y+181,668,5,rates,RateAt,cfg.rate);
-            for(int j=0;j<2;j++){
-                float Y=y+250+j*63;
-                int val=j?cfg.ads:cfg.sensitivity;
-                text(left,Y+26,20,j?"开镜灵敏度":"普通灵敏度",Cloud,0);
-                tile(left+193,Y,85,52,"-",j?LessADS:Less);
+            text(left,y+116,22,"画质",Cloud,0);row(left+193,y+88,668,3,qal,QualityAt,cfg.quality);
+            text(left,y+178,22,"帧率上限",Cloud,0);row(left+193,y+150,668,5,rates,RateAt,cfg.rate);
+            for(int j=0;j<3;j++){
+                float Y=y+213+j*56;
+                int val=j==2?cfg.joystick:j?cfg.ads:cfg.sensitivity;
+                text(left,Y+26,20,j==2?"移动摇杆灵敏度":j?"开镜灵敏度":"普通灵敏度",Cloud,0);
+                tile(left+193,Y,85,50,"-",j==2?StickLess:j?LessADS:Less);
                 rect(left+303,Y+23,339,5,Slate);
-                float part=j?float(val-15)/135:float(val-20)/180;
+                float part=j==2?float(val-50)/160:j?float(val-15)/135:float(val-20)/180;
                 rect(left+303,Y+23,339*part,5,Mint);
                 rect(left+300+339*part,Y+16,7,19,Cloud);
                 text(left+697,Y+26,21,num(val)+"%");
-                tile(left+771,Y,85,52,"+",j?MoreADS:More);
+                tile(left+771,Y,85,50,"+",j==2?StickMore:j?MoreADS:More);
             }
             tile(left,y+384,269,53,cfg.sound?"音效   开":"音效   关",ToggleSound,cfg.sound,19);
             tile(left+283,y+384,269,53,cfg.showFps?"显示帧率   开":"显示帧率   关",ToggleFPS,cfg.showFps,19);
@@ -425,9 +487,12 @@ struct UI:Course {
     }
     void compose(){
         draw.clear();taps.clear();
+        if(screen==Flight){flightHUD();return;}
         if(screen==Inspect){
             rect(34,26,318,69,Ink,.91f);rect(34,26,5,69,Mint);
-            text(57,60,22,"角色展示    /    07",Cloud,0);
+            text(57,60,22,cfg.skinId?"角色展示    /    12":"角色展示    /    07",Cloud,0);
+            tile(34,130,202,60,"07   /   夜巡",SkinA,cfg.skinId==0,21);
+            tile(34,199,202,60,"12   /   沙隼",SkinB,cfg.skinId==1,21);
             tile(width-175,26,141,60,"返回训练",ShowReturn,1,21);
             tile(34,height-103,190,66,inspectionZoom?"查看全身":"查看细节",ShowZoom,0,21);
             tile(width-269,height-103,235,66,gun().name+std::string("    >"),ShowNext,0,20);

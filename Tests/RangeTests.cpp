@@ -69,7 +69,7 @@ int main(){
     android.advance(.25f);assert(android.marks[1].p.y!=fromY);
     android.touch(0,0,210,548);android.touch(0,1,374,548);android.advance(.25f);
     assert(android.pos.y>30);android.touch(0,2,0,0);
-    tap(780,657);assert(android.screen==Loadout);
+    tap(992,657);assert(android.screen==Loadout);
     tap(1071,555);assert(android.screen==Live && android.cfg.gear==2);
     float afterRight=android.pos.y;
     android.touch(0,0,210,548);android.touch(0,1,46,548);android.advance(.25f);
@@ -198,5 +198,55 @@ int main(){
         for(auto& v:scene.triangles)assert(std::isfinite(v.n.dot(v.n))&&std::isfinite(v.p.dot(v.p)));
     }
     std::puts("First & third person, centered shot, scope return, outfit orbit and animated character mesh passed");
+    UI aero;aero.resize(1560,720);aero.start(Strafe,30);aero.advance(.12f);
+    auto touchAt=[&](int x,int y){aero.touch(1,0,x,y);aero.touch(1,2,x,y);};
+    V eye=aero.eye();assert(eye.x<aero.pos.x&&eye.z>aero.head().z&&eye.y==aero.head().y);
+    auto when=aero.clock;V oldPos=aero.pos;
+    touchAt(257,177);assert(aero.screen==Flight&&aero.thirdPerson());
+    touchAt(1060,55);assert(aero.flightSpeed==2);
+    aero.touch(3,0,210,548);aero.touch(3,1,210,455);
+    aero.touch(2,0,1442,458);
+    aero.touch(4,0,731,311);aero.touch(4,1,873,246);
+    assert(aero.vertical==1&&aero.forward>.99f&&aero.flightYaw>.3f&&aero.yaw==0);
+    for(int j=0;j<23;j++)aero.advance(.2f);
+    assert(aero.eye().x>5900&&aero.eye().z>5900&&aero.clock==when);
+    aero.touch(3,2,0,0);aero.touch(2,2,0,0);aero.touch(4,2,0,0);
+    assert(!aero.forward&&!aero.vertical&&!aero.right);
+    touchAt(1197,54);assert(aero.screen==Flight&&aero.eye().z>1400&&aero.eye().x<0);
+    auto high=aero.eye().z;
+    aero.touch(2,0,1442,602);aero.advance(.2f);aero.touch(2,2,0,0);
+    assert(aero.eye().z<high&&aero.clock==when);
+    touchAt(1321,57);aero.compose();assert(aero.cleanView&&aero.draw.empty());
+    touchAt(510,365);assert(!aero.cleanView);touchAt(1455,55);
+    assert(aero.screen==Live&&aero.clock==when&&aero.shots==0&&aero.pos.x==oldPos.x&&aero.pos.y==oldPos.y);
+    touchAt(1438,180);assert(aero.screen==Inspect);
+    scene.handheld(aero);size_t night=scene.triangles.size();
+    touchAt(120,231);assert(aero.cfg.skinId==1&&aero.dirty);
+    scene.handheld(aero);assert(scene.triangles.size()>night);
+    bool blue=false;for(auto v:scene.triangles)blue|=(v.tint==(Visor|0x13a1bc));
+    assert(blue);aero.back();
+    aero.act(Setup);touchAt(1155,446);assert(aero.cfg.joystick==140);aero.back();
+    UI restored;assert(restored.restore(&aero.cfg,sizeof aero.cfg));
+    assert(restored.cfg.skinId==1&&restored.cfg.joystick==140);
+    restored.act(Normal);assert(restored.cfg.joystick==135);
+    auto pad=restored.area(Stick);restored.stickAt(pad.x+50,pad.y);assert(restored.right>.99f);
+    restored.look(100,0);assert(std::abs(restored.yaw-.357f)<.00002f);
+    restored.cfg.third=0;
+    for(int gear:{0,1,2}){
+        restored.cfg.gear=gear;scene.handheld(restored);
+        assert(scene.triangles.size()>10000);
+        for(auto& v:scene.triangles)assert(std::isfinite(v.n.dot(v.n))&&std::isfinite(v.p.dot(v.p)));
+    }
+    Course rise,standard;rise.cfg.gear=1;
+    for(auto* game:{&rise,&standard}){
+        game->start(Still,0);game->firing=true;game->emitPulse();
+        for(int i=0;i<6;i++)game->advance(.165f);
+        game->firing=false;
+    }
+    assert(rise.pitch>.13f&&rise.pitch>3*standard.pitch&&rise.burst>=6);
+    rise.look(0,rise.kick/(.00357f*.90f));assert(std::abs(rise.kick)<.0001f);
+    for(int i=0;i<9;i++)rise.advance(.15f);
+    assert(std::abs(rise.pitch)<.001f&&std::abs(rise.yaw)<.001f);
+    std::puts("Flight beyond map, frozen timer, presets, skin persistence, gloves, joystick and AK camera compensation passed");
     std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

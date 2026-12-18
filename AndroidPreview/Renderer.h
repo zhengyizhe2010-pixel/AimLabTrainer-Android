@@ -111,16 +111,17 @@ out vec3 P,N,C;
 out vec3 shadowPosition;
 flat out int material;
 void main() {
- vec3 d=at-eye;
+ vec3 d=int(surface+.5)==14?at:at-eye;
  float w=dot(d,forward);
  vec3 L=normalize(vec3(-.79,-.91,1.26));
  vec3 T=normalize(cross(L,vec3(0,0,1)));
  vec3 R=cross(T,L);
  vec3 q=at-vec3(600,0,140);
  vec3 lightSpace=vec3(dot(q,T)/2440.,dot(q,R)/2440.,-dot(q,L)/4450.);
- gl_Position=shadowPass==1?vec4(lightSpace,1.):vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,1.000429*w-6.0013,w);
+ gl_Position=shadowPass==1?vec4(lightSpace,1.):vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,1.00012*w-6.00036,w);
  shadowPosition=.5*lightSpace+.5;
- P=at; N=normal; C=col; material=int(surface+.5);
+ material=int(surface+.5); P=material==14?at+eye:at; N=normal; C=col;
+ if(shadowPass==0 && material==14)gl_Position.z=gl_Position.w*.999999;
  if(shadowPass==1 && material==14)gl_Position=vec4(2.,2.,2.,1.);
 }
 )GL";
@@ -393,12 +394,15 @@ void main(){
  if(hand){
     if(material==12||material==20){
         vec3 d=reflect(-V,n);
-        color+=atmosphere(d)*(.028+.147*gloss+.06*max(n.z,0.))*(.42+rim);
+        color+=atmosphere(d)*(.031+.16*gloss+.06*max(n.z,0.))*(.42+rim);
+        float brushed=smoothstep(.65,.97,noise(vec2(local.x*1.3,local.y*43.+local.z*34.)));
+        color+=vec3(.08,.075,.068)*brushed*(.12+rim);
     }
     if(material==21){
        vec3 ray=reflect(-V,n);
        vec3 reflected=atmosphere(ray);
-       color=vec3(.165,.075,.031)+reflected*vec3(.89,.56,.231)*(.255+.80*smoothstep(-.18,.36,ray.z));
+       vec3 tint=C.b>C.r?vec3(.187,.837,.872):vec3(.89,.56,.231);
+       color=vec3(.168,.144,.131)*tint+reflected*tint*(.255+.80*smoothstep(-.18,.36,ray.z));
        color+=vec3(.19,.13,.06)*pow(max(dot(ray,L),0.),18.);
     }
     float outline=clamp(dot(n,vec3(.38,.33,.83)),0.,1.);
@@ -412,7 +416,7 @@ void main(){
  if(material==1)color=C*1.06;
  if(material==18)color=C*.58;
  if(!hand){
-    color=mix(color,vec3(.792,.833,.858),smoothstep(420.,5220.,distance(eye,P))*.75);
+    color=mix(color,vec3(.792,.833,.858),smoothstep(420.,5220.+min(4800.,max(0.,eye.z-310.)*3.6),distance(eye,P))*.75);
  }else color+=vec3(.057,.066,.084)*rim;
  if(flash.x>.001){
     vec3 d=muzzle-P;

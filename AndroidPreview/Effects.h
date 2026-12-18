@@ -14,7 +14,7 @@ flat out float style;
 void main(){
  vec3 d=p-eye;
  float w=dot(d,forward);
- gl_Position=vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,1.000429*w-6.0013,w);
+ gl_Position=vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,1.00012*w-6.00036,w);
  st=props.xy;style=props.z;color=vec4(tint,amount);
 }
 )GL";
@@ -166,6 +166,7 @@ struct Particles{
         }
     }
     void draw(const UI& game,GLuint program,bool foreground){
+        if(game.screen==Flight||game.screen==Inspect)return;
         batch.vertices.clear();camera=game.view();
         for(auto& fx:game.events){
             if(!fx.serial)continue;

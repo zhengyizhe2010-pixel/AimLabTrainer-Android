@@ -1,4 +1,4 @@
-package com.aimlab.trainer.vista;
+package com.aimlab.trainer.aero;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -184,8 +184,8 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
             if ((info & (1<<i))==0) continue;
             int gear=(info>>10)&3;
             int clip=(i==0 && gear!=0) ? gear+5 : i;
-            float level=(i==0 ? (gear==1 ? .69f:.82f) : .43f);
-            float pitch=(i==0 ? .973f+variation.nextFloat()*.054f : 1f);
+            float level=(i==0 ? (gear==1 ? .68f:.79f) : .43f);
+            float pitch=(i==0 ? .982f+variation.nextFloat()*.036f : 1f);
             if (effects[clip]!=0) audio.play(effects[clip],level,level,i==0?2:1,0,pitch);
         }
         save();

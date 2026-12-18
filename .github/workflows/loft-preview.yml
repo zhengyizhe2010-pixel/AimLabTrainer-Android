@@ -1,4 +1,4 @@
-name: AimLab 2.3 third person, materials and Android build
+name: AimLab 2.37 free camera, outfits and Android build
 on:
   push:
     branches: [ue5-prototype]
@@ -30,11 +30,11 @@ jobs:
           bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimLabTrainer-v2.3-Vista
-          path: AndroidPreview/out/AimLabTrainer-v2.3-Vista.apk
+          name: AimLabTrainer-v2.37-Aero
+          path: AndroidPreview/out/AimLabTrainer-v2.37-Aero.apk
           if-no-files-found: error
       - name: Test the exact ARM64 package on a fresh Android 15 emulator
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: |
           if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm

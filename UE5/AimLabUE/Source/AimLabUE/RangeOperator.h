@@ -114,7 +114,7 @@ struct OperatorBody {
         m.oval(elbow,{16.4f,15.6f,17.1f},shirtFold);
         cloth(elbow,wrist,8.34f,7.64f,shirt,.74f);
         V d=unit(wrist-elbow);
-        m.rod(wrist-d*2,wrist+d*3,11.05f,carbon);
+        m.rod(wrist-d*2,wrist+d*1.3f,9.05f,carbon);
         m.rod(wrist-d*4,wrist-d*1.42f,12.89f,web);
         V arm=unit(elbow-shoulder);
         V panel=shoulder+arm*10+V{0,s*7.42f,0};
@@ -184,8 +184,8 @@ struct OperatorBody {
         }
         V patch=panel+V{-5.42f,0,10.4f};
         pad(patch,2.31f,14.43f,8.5f,carbon);
-        m.digit(patch+V{-1.27f,-2.62f,0},5.93f,0,0xd7d4b4,false);
-        m.digit(patch+V{-1.27f,2.62f,0},5.93f,7,0xffbb54,false);
+        m.digit(patch+V{-1.27f,-2.62f,0},5.93f,c.cfg.skinId?1:0,0xd7d4b4,false);
+        m.digit(patch+V{-1.27f,2.62f,0},5.93f,c.cfg.skinId?2:7,0xffbb54,false);
         V radio=p+V{-8,18.34f,4};
         pad(radio,10.3f,6.4f,16.64f,rubber);
         V cord=radio+V{2,1,8};
@@ -203,6 +203,11 @@ struct OperatorBody {
         skin(neck,{},edge,{{-6,9,10},{-5,12,12},{-2.8f,11.55f,11.7f},{-1,12.7f,12},
             {1,11.4f,10.4f},{3,10.02f,10}},1,.88f);
         V save=m.root; Axes old=m.frame;
+        if(c.cfg.skinId){
+            skin(neck,{},shirt,{{-9,11,12},{-7.5f,14.12f,15.5f},{-6,14,15.3f},{-5.14f,12.69f,14.08f},
+               {-3.2f,14,14.9f},{-2.73f,13,13.7f},{-1.89f,13.5f,14.43f},{.8f,11,12.67f},{2.37f,10.72f,11.54f}},.9f,1.49f,24);
+            cloth(neck+V{.5f,-12,-3},neck+V{11,-11,-21},4.8f,2.4f,shirt,.68f,.94f);
+        }
         m.root=m.root+m.frame.apply(neck+V{1,0,.7f});
         m.frame=m.frame.local(Axes::rotation(-.08f,c.bodyPitch()*.37f,.018f));
         // Fitted hood, wrap-around amber visor and ear protection.
@@ -251,6 +256,31 @@ struct OperatorBody {
         }
         m.root=save;m.frame=old;
     }
+    #include "RangeGloves.inl"
+    // The sand outfit also has a wrapped collar and a turquoise visor.
+    void style(size_t firstPoint,size_t firstSolid){
+        if(!c.cfg.skinId)return;
+        auto dye=[](uint32_t& col){
+            switch(col){
+                case shirt:col=Fabric|0xd1b783;break;
+                case shirtFold:col=Fabric|0x806342;break;
+                case pants:col=Fabric|0xad9368;break;
+                case web:col=Fabric|0x807254;break;
+                case bag:col=Fabric|0x72664a;break;
+                case trim:col=Fabric|0xd4b889;break;
+                case helmet:col=Fabric|0xd7ba88;break;
+                case edge:col=Fabric|0x584b38;break;
+                case hide:col=Leather|0x987958;break;
+                case welt:col=Fabric|0xd2b587;break;
+                case fingerPad:col=Rubber|0x493e30;break;
+                case boot:col=Leather|0x725836;break;
+                case Visor|0xa86818:col=Visor|0x13a1bc;break;
+                case 0xf0a448:case 0xf4aa46:case 0xffbb54:col=0x64e0dc;break;
+            }
+        };
+        for(size_t i=firstPoint;i<m.triangles.size();i++)dye(m.triangles[i].tint);
+        for(size_t i=firstSolid;i<m.solids.size();i++)dye(m.solids[i].tint);
+    }
     void build(){
         m.root=origin;m.frame=yaw;
         V shoulders=toLocal(c.chest());
@@ -275,13 +305,19 @@ struct OperatorBody {
         auto v=c.pose();
         for(float s:{-1.f,1.f}){
             legs(s,hip+V{0,s*10.24f,0},direction);
-            V handle=s>0?V{-.72f,1.62f,-5.6f}:c.cfg.gear==2?V{-1.1f,-3.21f,-5.68f}:V{15.74f,-4.25f,-6.29f};
+            V handle=wristPoint(s<0);
             V wrist=toLocal(v.root+v.frame.apply(handle));
-            m.oval(wrist,{11.16f,10,10.32f},Leather|0x463d30);
             arms(s,shoulders+V{-2.46f*s,s*20.6f,-1.1f},wrist);
         }
         m.root={};m.frame={};
     }
 };
-inline void Scene::operatorMesh(const Course& c) {OperatorBody(*this,c).build();}
+inline void Scene::operatorMesh(const Course& c) {
+    size_t a=triangles.size(),b=solids.size();
+    OperatorBody body(*this,c);body.build();body.style(a,b);
+}
+inline void Scene::gloveMesh(const Course& c) {
+    size_t a=triangles.size(),b=solids.size();
+    OperatorBody body(*this,c);body.hands();body.style(a,b);
+}
 } // namespace Loft

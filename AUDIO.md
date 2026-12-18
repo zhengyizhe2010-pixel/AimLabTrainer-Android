@@ -1,6 +1,8 @@
 # Courtyard · sound credits
 
-## Version 2.3
+## Versions 2.3 and 2.37
+
+In the 2.37 Android preview, the three effect mixes retain a mono-compatible direct signal. The build adds filtered courtyard reflections with distinct left/right arrival times, a short mechanical layer from the load recording and a diffuse stereo decay. Pitch varies slightly per shot. Audio is rendered locally with no network connection.
 
 Gunshot, Gunshot echo, Automatic machine gunfire and Gun magazine load courtesy of [elevenlabs.io](https://elevenlabs.io/zh/sound-effects/gunshot). These effects were cut, layered and level-matched as short in-game cues. Attribution is displayed in the equipment menu. The original downloads are not included. Plate responses and interface cues are generated separately.
 

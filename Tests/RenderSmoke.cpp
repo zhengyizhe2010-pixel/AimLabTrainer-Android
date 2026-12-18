@@ -113,7 +113,10 @@ int main(int argc,char** argv){
         for(int y=h-1;y>=0;y--)for(int x=0;x<w;x++)std::fwrite(&rgba[(y*w+x)*4],1,3,f);
         std::fclose(f);
     };
-    ui.clock=6;snap("third");ui.act(Loft::ShowPlayer);snap("front");ui.orbit=-.21f;snap("back");ui.orbit=-1.56f;snap("side");
+    ui.clock=6;ui.act(Loft::FlyStart);snap("fly");ui.act(Loft::FlyOver);snap("aerial");
+    ui.act(Loft::FlyExit);ui.act(Loft::ShowPlayer);ui.act(Loft::SkinB);snap("skin2");
+    ui.act(Loft::ShowZoom);snap("close2");ui.act(Loft::ShowReturn);snap("sandback");
+    ui.act(Loft::SkinA);ui.clock=6;snap("third");ui.act(Loft::ShowPlayer);snap("front");ui.orbit=-.21f;snap("back");ui.orbit=-1.56f;snap("side");
     ui.orbit=2.47f;ui.inspectionZoom=1;snap("inspect");ui.act(Loft::ShowReturn);ui.duck=true;ui.advance(.25f);snap("duck");ui.start(Loft::Still,0);
     ui.clock=6;ui.emitPulse();ui.advance(.014f);snap("active");ui.advance(.19f);
     ui.switchTo(1);ui.advance(.25f);ui.advance(.21f);ui.emitPulse();ui.advance(.01f);snap("third-ak");

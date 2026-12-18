@@ -9,22 +9,62 @@ out = Path(sys.argv[1])
 source = Path(__file__).resolve().parents[1] / "UE5/AimLabUE/Source/AimLabUE"
 letters = sorted({ord(c) for h in source.glob("Range*") for c in h.read_text(encoding="utf-8") if ord(c) >= 127} | set(range(32, 127)))
 assert len(letters) <= 441, "Enlarge glyph atlas"
-(out / "Glyphs.java").write_text("package com.aimlab.trainer.vista;\n"
+(out / "Glyphs.java").write_text("package com.aimlab.trainer.aero;\n"
     "final class Glyphs { static final int[] LIST={" + ",".join(map(str, letters)) + "}; }\n")
 sounds = out / "assets"
 sounds.mkdir(exist_ok=True)
-def save(i, frames):
+# Bake stereo into the offline SoundPool clips. A centred direct signal
+# preserves mono playback. Filtered taps have different delays on each side.
+def pcm(source):
+    return [p[0]/32768 for p in struct.iter_unpack('<h', source)]
+def mix_court(cue, frames, click):
+    signal=pcm(frames)
+    n=len(signal)+int(24000*.38)
+    low=body=0.
+    direct=[0.]*n
+    walls=[0.]*n
+    for j,v in enumerate(signal):
+        low+=.072*(v-low)
+        body+=.59*(v-body)
+        direct[j]=v+.235*(v-body)+low*(.27 if cue==6 else .12)
+        walls[j]=body-.49*low
+    # Soft mechanical movement after the initial transient, from the reload cue.
+    offset={0:64,6:91,7:73}[cue]*24
+    for j in range(24*88):
+        direct[offset+j]+=(click[j+24*53]-click[j+24*52])*.116*min(j/65,1,(24*88-j)/420)
+    channels=[]
+    for side in (0,1):
+        out=direct.copy()
+        # First reflections off the two facing walls, then the far wall.
+        taps=[(13.2, .178),(31.7,.128),(57.5,.081),(92.7,.047)] if not side else [
+              (19.1,.163),(26.9,.114),(49.8,.092),(83.1,.056)]
+        rng=random.Random(1000+side+cue*2)
+        for j in range(37):
+            delay=58.+j*8.4+rng.random()*6
+            taps.append((delay,rng.choice([-1,1])*.066*math.exp(-(delay-58)/108)))
+        for ms,amt in taps:
+            off=int(ms*24)
+            for j in range(len(signal)):
+                out[j+off]+=amt*walls[j]
+        channels.append(out)
+    peak=max(max(abs(v) for v in data) for data in channels)
+    buf=bytearray()
+    for l,r in zip(*channels):
+        buf.extend(struct.pack('<hh',*(int(math.tanh(v*1.12/peak)*35900) for v in (l,r))))
+    return buf
+def save(i, frames, channels=1):
     with wave.open(str(sounds / f"{i}.wav"), "wb") as file:
-        file.setparams((1,2,24000,0,"NONE","not compressed"))
+        file.setparams((channels,2,24000,0,"NONE","not compressed"))
         file.writeframes(frames)
+reloadCue=(source/"RangeLoad.inl").read_text().split("{",1)[1].split("}",1)[0]
+reloadBytes=base64.b64decode("".join(re.findall(r'"([^"]+)"',reloadCue)),validate=True)
+save(3,reloadBytes)
 bank=(source/"RangeSounds.inl").read_text().split("{",1)[1].split("}",1)[0].split(",")
 assert len(bank)==3
 for i,clip in zip((0,6,7),bank):
     frames=base64.b64decode("".join(re.findall(r'"([^"]+)"',clip)), validate=True)
     assert 18000<len(frames)<24000
-    save(i,frames)
-reloadCue=(source/"RangeLoad.inl").read_text().split("{",1)[1].split("}",1)[0]
-save(3,base64.b64decode("".join(re.findall(r'"([^"]+)"',reloadCue)),validate=True))
+    save(i,mix_court(i,frames,pcm(reloadBytes)),2)
 rng=random.Random(32)
 for k,duration in [(1,.19),(2,.28),(4,.08),(5,.58)]:
     frames=bytearray()

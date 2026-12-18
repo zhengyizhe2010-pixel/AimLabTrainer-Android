@@ -163,6 +163,18 @@ struct Scene {
         root={1382,273,0};frame=Axes::rotation(Tau/4);
         window(0,-150,462,96,139,false);
         root={};frame={};
+        // Finish the other elevations for flights around the house.
+        root={2556,-270,0};frame=Axes::rotation(Tau/2);
+        for(int i=-2;i<=2;i++)window(0,264.f*i,463,118,148,i==0);
+        for(float y:{-372.f,0.f,372.f})window(0,y,152,133,134,false);
+        root={2122,-1045,0};frame=Axes::rotation(Tau/4);
+        for(float y:{-181.f,181.f})window(0,y,460,116,143,true);
+        root={1954,1157,0};frame=Axes::rotation(-Tau/4);
+        for(float y:{-310.f,0.f,310.f}){
+            window(0,y,454,114,151,false);
+            window(0,y,155,116,136,y==0);
+        }
+        root={};frame={};
         box({1997,-659,904},{102,100,211},brick);
         box({1997,-659,1006},{116,118,17},trim);
         for(float k:{-1.f,1.f})tube({1997,-659+24*k,1037},33,50,0x965134);
@@ -232,7 +244,7 @@ struct Scene {
     }
     void hall(){
         triangles.clear();solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
-        box({0,0,-27},{8400,8400,53},Lawn|0x78964c);
+        box({0,0,-27},{80000,80000,53},Lawn|0x78964c);
         box({458,0,-10},{2440,1824,20},Paving|0xbcb5a3);
         villa();
         for(float side:{-1.f,1.f}){
@@ -255,11 +267,15 @@ struct Scene {
                 hip(X,Y,z+14,731,919,144,Tile|0x9d5a3e);
                 for(int w=-1;w<=1;w++)box({X+w*223,Y-322*side,z-123},{91,24,146},Glass|0x354553);
             }
+            // A narrow lane, garden paths and grass verges on each side.
+            box({555,side*1550,.04f},{4440,386,1},Stone|0x797970);
+            for(float shift:{-1.f,1.f})
+                box({555,side*(1550+184*shift),3},{4440,17,9},Stone|0xc0b197);
             for(int j=0;j<17;j++){
-                float x=1550.f*std::sin(j*Tau/17.f);
-                float d=3300+rand01()*574;
-                oval({x+d*std::cos(j*Tau/17),d*std::sin(j*Tau/17),104},
-                     {1664,1508,635+rand01()*682},0x687b73);
+                float a=(j+rand01()*.38f)*Tau/17.f;
+                float d=5600+rand01()*2110;
+                oval({d*std::cos(a),d*std::sin(a),-515},
+                     {3780,3120,1845+rand01()*1642},j%2?0x516757:0x687b60,Axes::rotation(a+.56f));
             }
         }
         box({-680,0,113},{38,2190,226},Brick|0xad7658);
@@ -275,6 +291,15 @@ struct Scene {
             float y=j*289.f;
             box({985,y,1},{549,11,2},Steel|0x474743);
             box({985,y,2},{549,2,1},0xc3b083);
+        }
+        // Walking paths and clusters of conifers beyond the courtyard.
+        for(float x:{-1740.f,2870.f}){
+            box({x,0,0},{271,3520,1},Paving|0x9b957c);
+            for(float k:{-1.f,1.f})box({x+k*138,0,2},{12,3518,7},Stone|0xbfac98);
+            for(int row=-2;row<=2;row++){
+                float y=row*622.f+rand01()*150;
+                tree(x+(x<0?-403:412),y,536.f+rand01()*349,true);
+            }
         }
         box({0,0,0},{11800,11800,11800},Sky|0x9fc3d9);
     }
@@ -358,6 +383,7 @@ struct Scene {
         }
     }
     void operatorMesh(const Course&);
+    void gloveMesh(const Course&);
     // Art-directed view models, built in camera space. No game assets are imported.
     void handheld(const Course& c){
         triangles.clear();solids.clear();
@@ -366,7 +392,6 @@ struct Scene {
         const float recoil=cap(c.flare/.07f,0,1);
         constexpr uint32_t black=Steel|0x161b1e,gunmetal=Steel|0x363b40,
             iron=Steel|0x52585b,bright=Steel|0x92938f,grip=Rubber|0x262829,
-            glove=Leather|0x473c32,seam=Fabric|0x776347,cloth=Fabric|0x575742,
             walnut=Timber|0x99502e;
         const Axes axis=Axes::rotation(0,Tau/4);
         auto barrel=[&](float a,float b,float radius,float H,uint32_t tint){
@@ -393,20 +418,7 @@ struct Scene {
             }
         };
         const bool external=c.thirdPerson();
-        if(!external){
-        // Right forearm, fitted cuff and articulated leather gripping hand.
-        oval({-11,7,-15},{19,13,32},cloth,Axes::rotation(-.35f,-.6f,.22f));
-        rod({-4,4,-10},{-16,11,-20},12,cloth);
-        rod({-2,2,-8},{-5,4,-11},11.3f,grip);
-        rod({-3.2f,2.8f,-9},{-4.2f,3.4f,-10},11.9f,seam);
-        }
-        oval({.6f,1.5f,-5},{10,8.9f,11.5f},glove,Axes::rotation(-.18f,.14f));
         box({1,0,-5.4f},{5.9f,4.4f,10},grip,Axes::rotation(0,.26f));
-        for(int i=0;i<3;i++){
-            oval({3,-2.21f,-4.1f-1.55f*i},{5.4f,2.16f,1.97f},glove,Axes::rotation(.11f,.17f));
-            oval({4,-2.9f,-4.1f-1.55f*i},{2.65f,1.4f,1.37f},grip);
-        }
-        oval({.31f,-2.62f,-2.55f},{8,2.8f,3.54f},glove,Axes::rotation(.14f,.29f));
         float tip=pistol?15.9f:ak?50.f:47.f;
         if(pistol){
             bevel(-4.1f,14.7f,4.01f,2.75f,-1.16f,grip);
@@ -504,27 +516,28 @@ struct Scene {
                 bolt(1.2f,-4.24f,5.51f,1.73f);
                 box({-1.12f,0,4.91f},{.31f,3.4f,.81f},iron);
             }
-            if(!external){
-            // Left support hand and stitched sleeve.
-            rod({-.5f,-21,-24},{16,-6.5f,-7.9f},10.9f,cloth);
-            oval({8.3f,-13.7f,-16.4f},{18,12,13},cloth,Axes::rotation(.71f,.61f));
-            for(int j=0;j<4;j++){
-                float k=j*1.21f;
-                rod({11+k,-11+k,-13+k},{12+k,-10+k,-12+k},11.3f-.14f*j,j==1?seam:grip);
+            // Brushed edges, contrasting bands and a stamped number on the left face.
+            box({2.4f,-2.785f,2.21f},{20.86f,.07f,.082f},iron);
+            for(int i=0;i<3;i++)bolt(-6.15f+.66f*i,-2.96f,.18f,.39f);
+            if(ak){
+                for(int j:{0,1}){
+                    float q=18.26f+14.37f*j;
+                    bevel(q-.49f,q+.49f,6.08f,4.89f,-.37f,gunmetal);
+                    bolt(q,-3.13f,-.44f,.61f);
+                    box({q,-3.072f,1.23f},{.91f,.05f,.12f},bright);
+                }
+                for(int j=0;j<4;j++)box({28.46f+j*.71f,-2.936f,-1.01f},{.29f,.12f,2.19f},Timber|0x794429,Axes::rotation(0,-.18f));
+                box({-12,0,3.49f},{5.4f,2.37f,1.14f},gunmetal);
+                for(int j=0;j<4;j++)box({-13.97f+j*1.31f,0,4.04f},{.67f,2.42f,.19f},black);
+            }else{
+                for(int j=0;j<5;j++)box({11.62f,-2.83f,.14f+j*.3f},{2.32f,.21f,.107f},iron);
+                box({-6.48f,-2.947f,-.61f},{2.58f,.15f,.22f},0xc68641);
             }
-            }
-            oval({19.7f,-2.34f,-4.31f},{14,10,9.4f},glove,Axes::rotation(.45f,.11f));
-            for(int j=0;j<4;j++){
-                float q=17.4f+j*2.27f;
-                oval({q,-3.87f,-1.99f},{2.94f,3.17f,6.18f},glove,Axes::rotation(-.1f,.19f,.24f));
-                oval({q,-4.93f,-1.3f},{2.04f,1.57f,2.84f},grip,Axes::rotation(-.1f,.19f,.24f));
-            }
-            oval({20.21f,-3.84f,1.08f},{9.8f,2.69f,2.66f},glove,Axes::rotation(.032f,.078f));
-            oval({23,-4.97f,1.19f},{3.92f,.59f,1.92f},seam,Axes::rotation(0,.08f));
         }
+        gloveMesh(c);
         root={};frame={};
         if(external)operatorMesh(c);
-        if(c.screen!=Inspect)for(const auto& fx:c.events)if(fx.serial)casing(fx,c.visualTime-fx.birth);
+        if(c.screen!=Inspect && c.screen!=Flight)for(const auto& fx:c.events)if(fx.serial)casing(fx,c.visualTime-fx.birth);
     }
 };
 } // namespace Loft

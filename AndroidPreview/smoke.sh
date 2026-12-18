@@ -40,12 +40,12 @@ adb shell wm density 300
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.3-Vista.apk
+apk=out/AimLabTrainer-v2.37-Aero.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.vista
+app=com.aimlab.trainer.aero
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 17
+sleep 30
 take() {
     adb exec-out screencap -p > "smoke/$1.png"
     adb shell pidof "$app"
@@ -57,37 +57,51 @@ read -r w h < <(python3 -c 'import struct;print(*struct.unpack(">II",open("smoke
 echo "Frame $w x $h"
 test "$w" -gt "$h"
 adb shell input tap "$((w*922/1000))" "$((h/4))"
-sleep 2
+sleep 4
 take player
 adb shell input tap "$((w*76/1000))" "$((h-70*h/720))"
-sleep 2
+sleep 4
 take outfit
+adb shell input tap "$((130*h/720))" "$((229*h/720))"
+sleep 4
+take skin
 adb shell input swipe "$((w*32/100))" "$((h/2))" "$((w*544/1000))" "$((h/2))" 680
-sleep 2
+sleep 4
 take rotate
 adb shell input tap "$((w-110*h/720))" "$((h*53/720))"
-sleep 2
+sleep 4
+adb shell input tap "$((w*165/1000))" "$((h*246/1000))"
+sleep 4
+take detached
+adb shell input tap "$((w-360*h/720))" "$((h*55/720))"
+sleep 4
+take fly
+adb shell input swipe "$((w-118*h/720))" "$((h-262*h/720))" "$((w-118*h/720))" "$((h-262*h/720))" 1250
+sleep 3
+take rise
+adb shell input tap "$((w-105*h/720))" "$((h*55/720))"
+sleep 4
 adb shell input tap "$((w*839/1000))" "$((h/4))"
-sleep 2
+sleep 4
 take first-person
 adb shell input tap "$((w*839/1000))" "$((h/4))"
 sleep 1
 adb shell input tap "$((w*875/1000))" "$((h*679/1000))"
-sleep 2
+sleep 4
 take after-tap
 # Move the reticle off the first hit to see the mark on the target.
 adb shell input tap "$((w*923/1000))" "$((h*431/1000))"
-sleep 2
+sleep 4
 adb shell input swipe "$((w/2))" "$((h/2))" "$((w/2+h*23/720))" "$((h/2))" 400
-sleep 2
+sleep 4
 take bulletmark
 adb shell input tap "$((w*923/1000))" "$((h*431/1000))"
 sleep 1
 adb shell input tap "$((w-h*160/720))" "$((h*55/720))"
-sleep 2
+sleep 4
 take options
 adb shell input tap "$((w/2+h*211/720))" "$((h*575/720))"
-sleep 2
+sleep 4
 # Some system images ignore the setting above and show the navigation
 # tutorial on the second screen. Only dismiss the visible Android "Got it".
 adb shell uiautomator dump /sdcard/loft-nav.xml >/dev/null 2>&1 || true
@@ -100,15 +114,15 @@ adb shell input swipe "$((w*875/1000))" "$((h*679/1000))" "$((w*840/1000))" "$((
 sleep 1
 take dragged
 adb shell input tap "$((w/2+h*385/720))" "$((h*55/720))"
-sleep 2
+sleep 4
 take changed
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 16
+sleep 27
 take reopened
 # A tap at the saved position should score even after process death.
 adb shell input tap "$((w*840/1000))" "$((h*540/1000))"
-sleep 2
+sleep 4
 take second-hit
 # Exercise the complete visual effects path including overlapping shots.
 fx_x=$((w*840/1000))
@@ -122,12 +136,12 @@ take effects
 wait "$hold"
 sleep 1
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
-sleep 2
+sleep 4
 take modes
 adb shell input tap "$((w/2-h*298/720))" "$((h*347/720))"
 adb shell input tap "$((w/2+h*141/720))" "$((h*365/720))"
 adb shell input tap "$((w/2+h*161/720))" "$((h*550/720))"
-sleep 2
+sleep 4
 take moving
 sleep 1
 take later
@@ -135,11 +149,11 @@ take later
 adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*240/1000))" "$((h*762/1000))" 1100
 sleep 1
 take right
-adb shell input tap "$((w/2))" "$((h*913/1000))"
+adb shell input tap "$((w*636/1000))" "$((h*913/1000))"
 sleep 1
 take loadout
 adb shell input tap "$((w/2+h*291/720))" "$((h*555/720))"
-sleep 2
+sleep 4
 take sidearm
 adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*30/1000))" "$((h*762/1000))" 1100
 sleep 1
