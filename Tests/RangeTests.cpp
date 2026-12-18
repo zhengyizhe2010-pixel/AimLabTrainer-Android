@@ -1,4 +1,5 @@
-#include "RangeCore.h"
+#include "RangeUI.h"
+#include "RangeScene.h"
 #include <cassert>
 #include <cstdio>
 using namespace Loft;
@@ -33,5 +34,34 @@ int main(){
     assert(copy.restore(&c.cfg,sizeof(c.cfg)) && copy.cfg.gear==2 && copy.cfg.best[Reflex][0]==150);
     c.cfg.layouts[2].key[1].alpha=NAN;
     assert(!copy.restore(&c.cfg,sizeof(c.cfg)) && !copy.restore(nullptr,0));
-    std::puts("Course tests passed");
+    UI ui;ui.resize(2400,1080);
+    auto press=[&](int id,int key){ auto v=ui.area(key);ui.touch(id,0,v.x*ui.unit,v.y*ui.unit); };
+    press(3,Stick);auto stick=ui.area(Stick);
+    ui.touch(3,1,(stick.x+64)*ui.unit,stick.y*ui.unit);
+    ui.touch(7,0,1400,550);ui.touch(7,1,1420,540);
+    assert(ui.yaw>0 && ui.pitch>0 && !ui.shots);
+    press(12,Pulse);ui.frame(.16f);
+    assert(ui.firing && ui.shots==2 && ui.pos.y>0);
+    ui.touch(7,2,0,0);assert(ui.firing);
+    ui.touch(3,2,0,0);assert(!ui.right);
+    ui.background();assert(ui.screen==Pause && !ui.firing);
+    ui.act(Setup);ui.act(OpenEdit);ui.act(SlotAt+1);press(2,Pulse);
+    auto trigger=ui.area(Pulse);ui.touch(2,1,(trigger.x-120)*ui.unit,trigger.y*ui.unit);
+    ui.touch(2,2,0,0);ui.act(Smaller);ui.act(Fainter);ui.act(SaveLayout);
+    assert(ui.cfg.valid() && ui.cfg.slot==1 && ui.area(Pulse).x<trigger.x-110 && ui.area(Pulse).r<trigger.r);
+    for(int w:{1024,1280,1600,1900}){
+        ui.resize(w,720);ui.compose();
+        for(int i=0;i<Controls;i++){auto v=ui.area(i);assert(v.x>=v.r && v.x+v.r<=w && v.y+v.r<=720);}
+        for(auto t:ui.taps)assert(t.x>=0 && t.x+t.w<=w);
+        for(auto s:{Pause,Loadout,Options,Edit,Sessions,Results}){
+            ui.open(s);ui.compose();assert(!ui.taps.empty());
+            for(auto t:ui.taps)assert(t.x>=0 && t.x+t.w<=w && t.y>=0 && t.y+t.h<=720);
+        }
+        ui.open(Live);
+    }
+    Scene scene;scene.hall();assert(scene.solids.size()>750);
+    std::printf("Hall: %zu static components\n",scene.solids.size());
+    for(int i=0;i<3;i++){ui.switchTo(i);scene.handheld(ui);assert(scene.solids.size()>30);}
+    scene.targets(ui);assert(scene.solids.size()>40);
+    std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

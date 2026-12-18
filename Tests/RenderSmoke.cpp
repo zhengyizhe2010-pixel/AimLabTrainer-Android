@@ -1,0 +1,90 @@
+// Linux host-only offscreen test. Link with Mesa libEGL.so.1 and libGLESv2.so.2.
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cassert>
+using GLuint=unsigned;using GLint=int;using GLenum=unsigned;using GLsizei=int;
+#define GL_ARRAY_BUFFER 0x8892
+#define GL_FLOAT 0x1406
+#define GL_FALSE 0
+#define GL_STATIC_DRAW 0x88E4
+#define GL_STREAM_DRAW 0x88E0
+#define GL_TRIANGLES 4
+#define GL_COMPILE_STATUS 0x8B81
+#define GL_LINK_STATUS 0x8B82
+#define GL_VERTEX_SHADER 0x8B31
+#define GL_FRAGMENT_SHADER 0x8B30
+#define GL_TEXTURE_2D 0xDE1
+#define GL_TEXTURE_MIN_FILTER 0x2801
+#define GL_TEXTURE_MAG_FILTER 0x2800
+#define GL_LINEAR 0x2601
+#define GL_R8 0x8229
+#define GL_RED 0x1903
+#define GL_UNSIGNED_BYTE 0x1401
+#define GL_DEPTH_TEST 0xB71
+#define GL_BLEND 0xBE2
+#define GL_CULL_FACE 0xB44
+#define GL_COLOR_BUFFER_BIT 0x4000
+#define GL_DEPTH_BUFFER_BIT 0x100
+#define GL_SRC_ALPHA 0x302
+#define GL_ONE_MINUS_SRC_ALPHA 0x303
+extern "C" {
+void* eglGetDisplay(void*);
+int eglInitialize(void*,int*,int*);
+int eglChooseConfig(void*,int*,void**,int,int*);
+void* eglCreateContext(void*,void*,void*,int*);
+void* eglCreatePbufferSurface(void*,void*,int*);
+int eglMakeCurrent(void*,void*,void*,void*);
+void glGenVertexArrays(int,unsigned*);void glGenBuffers(int,unsigned*);void glBindVertexArray(unsigned);void glBindBuffer(unsigned,unsigned);
+void glEnableVertexAttribArray(unsigned);void glVertexAttribPointer(unsigned,int,unsigned,unsigned char,int,const void*);
+void glBufferData(unsigned,long,const void*,unsigned);void glDrawArrays(unsigned,int,int);
+unsigned glCreateShader(unsigned);void glShaderSource(unsigned,int,const char* const*,const int*);
+void glCompileShader(unsigned);void glGetShaderiv(unsigned,unsigned,int*);void glGetShaderInfoLog(unsigned,int,int*,char*);
+unsigned glCreateProgram();void glAttachShader(unsigned,unsigned);void glLinkProgram(unsigned);
+void glGetProgramiv(unsigned,unsigned,int*);void glGetProgramInfoLog(unsigned,int,int*,char*);void glDeleteShader(unsigned);
+void glGenTextures(int,unsigned*);void glBindTexture(unsigned,unsigned);void glTexParameteri(unsigned,unsigned,int);
+void glTexImage2D(unsigned,int,int,int,int,int,unsigned,unsigned,const void*);
+void glViewport(int,int,int,int);void glEnable(unsigned);void glDisable(unsigned);
+void glClearColor(float,float,float,float);void glClear(unsigned);void glUseProgram(unsigned);
+int glGetUniformLocation(unsigned,const char*);void glUniform1i(int,int);void glUniform3f(int,float,float,float);void glUniform2f(int,float,float);
+void glBlendFunc(unsigned,unsigned);unsigned glGetError();void glReadPixels(int,int,int,int,unsigned,unsigned,void*);
+}
+#include "Renderer.h"
+int main(int argc,char** argv){
+    if(argc<2)return 2;
+    int w=argc>2?std::atoi(argv[2]):1560,h=720;
+    setenv("EGL_PLATFORM","surfaceless",1);
+    void* dsp=eglGetDisplay(nullptr);int n=0;void* conf=nullptr;
+    assert(eglInitialize(dsp,nullptr,nullptr));
+    int req[]={0x3033,1,0x3040,64,0x3025,24,0x3024,8,0x3023,8,0x3022,8,0x3038};
+    assert(eglChooseConfig(dsp,req,&conf,1,&n)&&n);
+    int ver[]={0x3098,3,0x3038},size[]={0x3057,w,0x3056,h,0x3038};
+    void* surface=eglCreatePbufferSurface(dsp,conf,size);
+    void* ctx=eglCreateContext(dsp,conf,nullptr,ver);
+    assert(ctx&&surface&&eglMakeCurrent(dsp,surface,surface,ctx));
+    Loft::Renderer graphics;Loft::UI ui;ui.preview=1;
+    int ids[441],count=0;float adv[441];std::vector<unsigned char> pixels(1024*1024);
+    auto font=std::fopen(argv[1],"rb");assert(font);
+    assert(std::fread(&count,4,1,font)&&count<=441);
+    assert(std::fread(ids,4,count,font)==size_t(count));assert(std::fread(adv,4,count,font)==size_t(count));
+    assert(std::fread(pixels.data(),1,pixels.size(),font)==pixels.size());
+    std::fclose(font);
+    graphics.init(pixels.data(),ids,adv,count);
+    if(!graphics.error.empty()){std::fprintf(stderr,"%s\n",graphics.error.c_str());return 3;}
+    ui.resize(w,h);graphics.size(w,h);
+    auto snap=[&](const char* name){
+        ui.compose();graphics.render(ui);
+        std::vector<unsigned char> rgba(size_t(w)*h*4);glReadPixels(0,0,w,h,0x1908,GL_UNSIGNED_BYTE,rgba.data());
+        assert(glGetError()==0);
+        FILE* f=std::fopen((std::string(name)+".ppm").c_str(),"wb");assert(f);
+        std::fprintf(f,"P6\n%d %d\n255\n",w,h);
+        for(int y=h-1;y>=0;y--)for(int x=0;x<w;x++)std::fwrite(&rgba[(y*w+x)*4],1,3,f);
+        std::fclose(f);
+    };
+    snap("loft");ui.open(Loft::Options);snap("options");ui.open(Loft::Edit);snap("edit");
+    ui.open(Loft::Loadout);snap("loadout");ui.open(Loft::Sessions);snap("sessions");
+    ui.start(Loft::Strafe,30);ui.switchTo(1);ui.advance(.25f);ui.advance(.25f);ui.yaw=.32f;snap("strafe");
+    ui.switchTo(2);ui.advance(.25f);ui.advance(.25f);ui.yaw=-.30f;snap("pistol");
+    ui.zoom=true;ui.yaw=0;ui.advance(.25f);snap("zoom");ui.finish();snap("results");
+    std::puts("9 GLES frames OK");
+}
