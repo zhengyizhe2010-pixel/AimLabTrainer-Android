@@ -1,6 +1,10 @@
-package com.aimlab.trainer.aero;
+package com.aimlab.trainer.flight;
 
 import android.app.Activity;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.res.AssetFileDescriptor;
@@ -36,6 +40,19 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     private static native byte[] changes(long handle);
 
     private GLSurfaceView view;
+    private LinearLayout loading;
+    private int framesReady=0;
+    private void loadingLine(String title,int size,int color) {
+        TextView line=new TextView(this);
+        line.setText(title);
+        line.setTextSize(size);
+        line.setTextColor(color);
+        line.setGravity(Gravity.CENTER);
+        line.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        int pad=Math.round(getResources().getDisplayMetrics().density*6);
+        line.setPadding(pad,pad,pad,pad);
+        loading.addView(line);
+    }
     private SharedPreferences prefs;
     private SoundPool audio;
     private final int[] effects = new int[8];
@@ -90,7 +107,18 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
             }
             return true;
         });
-        setContentView(view);
+        FrameLayout stage=new FrameLayout(this);
+        stage.addView(view);
+        loading=new LinearLayout(this);
+        loading.setOrientation(LinearLayout.VERTICAL);
+        loading.setGravity(Gravity.CENTER);
+        loading.setBackgroundColor(0xff0e1d28);
+        loading.setClickable(true);
+        loadingLine("A I M L A B     /     2.37",15,0xff6cede0);
+        loadingLine("红瓦庭院",32,0xfff9f7ee);
+        loadingLine("正在载入场景…",15,0xffb9c9d0);
+        stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
+        setContentView(stage);
     }
 
     private void fullscreen() {
@@ -179,6 +207,13 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         long now = System.nanoTime();
         float dt = previous==0 ? 0f : (now-previous)*1e-9f; previous=now;
         int info=drawFrame(game,dt);
+        // One completed buffer swap before dismissing the loading screen.
+        if (framesReady<2 && ++framesReady==2) {
+            runOnUiThread(() -> {
+                loading.setVisibility(View.GONE);
+                android.util.Log.i("AimLab","COURTYARD_READY");
+            });
+        }
         quality=(info>>8)&3; target=info>>>16;
         for (int i=0; i<6; i++){
             if ((info & (1<<i))==0) continue;

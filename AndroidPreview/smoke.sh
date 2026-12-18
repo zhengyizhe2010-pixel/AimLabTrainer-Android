@@ -40,12 +40,24 @@ adb shell wm density 300
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.37-Aero.apk
+apk=out/AimLabTrainer-v2.37-Flight.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.aero
+app=com.aimlab.trainer.flight
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 30
+wait_ready() {
+    local app_pid
+    app_pid=$(adb shell pidof "$app" | tr -d '\r')
+    test -n "$app_pid"
+    for k in {1..45}; do
+        if adb logcat -d --pid="$app_pid" -s AimLab:I | grep 'COURTYARD_READY'; then sleep 3; return 0; fi
+        adb shell pidof "$app" > /dev/null || return 1
+        sleep 3
+    done
+    adb logcat -b crash -d >smoke/crash.txt
+    return 1
+}
+wait_ready
 take() {
     adb exec-out screencap -p > "smoke/$1.png"
     adb shell pidof "$app"
@@ -74,7 +86,7 @@ adb shell input tap "$((w*165/1000))" "$((h*246/1000))"
 sleep 4
 take detached
 adb shell input tap "$((w-360*h/720))" "$((h*55/720))"
-sleep 4
+sleep 6
 take fly
 adb shell input swipe "$((w-118*h/720))" "$((h-262*h/720))" "$((w-118*h/720))" "$((h-262*h/720))" 1250
 sleep 3
@@ -118,7 +130,7 @@ sleep 4
 take changed
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 27
+wait_ready
 take reopened
 # A tap at the saved position should score even after process death.
 adb shell input tap "$((w*840/1000))" "$((h*540/1000))"

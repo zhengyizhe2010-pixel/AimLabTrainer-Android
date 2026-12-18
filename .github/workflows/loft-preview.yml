@@ -30,8 +30,8 @@ jobs:
           bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimLabTrainer-v2.37-Aero
-          path: AndroidPreview/out/AimLabTrainer-v2.37-Aero.apk
+          name: AimLabTrainer-v2.37-Flight
+          path: AndroidPreview/out/AimLabTrainer-v2.37-Flight.apk
           if-no-files-found: error
       - name: Test the exact ARM64 package on a fresh Android 15 emulator
         timeout-minutes: 14

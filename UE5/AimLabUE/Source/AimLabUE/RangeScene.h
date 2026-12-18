@@ -244,7 +244,20 @@ struct Scene {
     }
     void hall(){
         triangles.clear();solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
-        box({0,0,-27},{80000,80000,53},Lawn|0x78964c);
+        // Keep grass outside the paved rectangle. A single horizon-sized quad
+        // under the paving used to win depth tests on some mobile renderers.
+        auto lawn=[&](float left,float right,float bottom,float top,float elevation){
+            box({(left+right)*.5f,(bottom+top)*.5f,elevation-25.f},
+                {right-left,top-bottom,50.f},Lawn|0x646f41);
+        };
+        lawn(-4400,-762,-4400,4400,-4);
+        lawn(1678,4400,-4400,4400,-4);
+        lawn(-762,1678,-4400,-912,-4);
+        lawn(-762,1678,912,4400,-4);
+        lawn(-40000,-4400,-40000,40000,-27);
+        lawn(4400,40000,-40000,40000,-27);
+        lawn(-4400,4400,-40000,-4400,-27);
+        lawn(-4400,4400,4400,40000,-27);
         box({458,0,-10},{2440,1824,20},Paving|0xbcb5a3);
         villa();
         for(float side:{-1.f,1.f}){

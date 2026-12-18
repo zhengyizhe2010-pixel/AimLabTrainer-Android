@@ -7,7 +7,7 @@
 | 目录 | 包名 | 作用 |
 | --- | --- | --- |
 | `UE5/AimLabUE` | `com.aimlab.trainer.ue5` | UE 5.8 C++ 工程，使用引擎的相机、实例化网格、灯光、HUD 和本地存档 |
-| `AndroidPreview` | `com.aimlab.trainer.aero` | 独立的 Android 试玩包，C++ / OpenGL ES 3.0 渲染，直接使用同一套玩法、布局和几何数据 |
+| `AndroidPreview` | `com.aimlab.trainer.flight` | 独立的 Android 试玩包，C++ / OpenGL ES 3.0 渲染，直接使用同一套玩法、布局和几何数据 |
 
 1.x 的包名为 `com.aimlab.trainer`，2.0 试玩版为 `com.aimlab.trainer.preview`，2.1 测试包为 `com.aimlab.trainer.courtyard`，2.2 为 `com.aimlab.trainer.courtyardfx`，2.3 为 `com.aimlab.trainer.vista`。2.37 庭院版可以与之前的版本并存，不共享布局和成绩。CI 默认使用临时测试签名，每次构建都会变更。覆盖安装要求包名、签名一致且版本号合适。
 
@@ -59,7 +59,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -IUE5/AimLabUE/Source/AimLabU
 bash AndroidPreview/build.sh
 ```
 
-输出位于 `AndroidPreview/out/AimLabTrainer-v2.37-Aero.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
+输出位于 `AndroidPreview/out/AimLabTrainer-v2.37-Flight.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
 
 在带有 Mesa、Pillow 与 Noto Sans CJK 的 Linux 环境上，可进行离屏渲染测试。输出包含默认视角、开镜、墙面与靶面弹印等 PPM 画面。
 

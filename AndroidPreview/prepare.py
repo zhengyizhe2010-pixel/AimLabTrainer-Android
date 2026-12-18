@@ -9,7 +9,7 @@ out = Path(sys.argv[1])
 source = Path(__file__).resolve().parents[1] / "UE5/AimLabUE/Source/AimLabUE"
 letters = sorted({ord(c) for h in source.glob("Range*") for c in h.read_text(encoding="utf-8") if ord(c) >= 127} | set(range(32, 127)))
 assert len(letters) <= 441, "Enlarge glyph atlas"
-(out / "Glyphs.java").write_text("package com.aimlab.trainer.aero;\n"
+(out / "Glyphs.java").write_text("package com.aimlab.trainer.flight;\n"
     "final class Glyphs { static final int[] LIST={" + ",".join(map(str, letters)) + "}; }\n")
 sounds = out / "assets"
 sounds.mkdir(exist_ok=True)

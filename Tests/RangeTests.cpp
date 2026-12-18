@@ -75,6 +75,13 @@ int main(){
     android.touch(0,0,210,548);android.touch(0,1,46,548);android.advance(.25f);
     assert(android.pos.y<afterRight);android.touch(0,2,0,0);
     Scene scene;scene.hall();assert(scene.solids.size()>750);
+    int grass=0;
+    for(const auto& part:scene.solids)if((part.tint&0xff000000u)==Lawn){
+        ++grass;
+        assert(part.p.x+.5f*part.size.x<=-762||part.p.x-.5f*part.size.x>=1678||
+               std::abs(part.p.y)-.5f*part.size.y>=912);
+    }
+    assert(grass==8);
     Course proof;proof.cfg.third=0;
     proof.setWorld(scene.solids);
     assert(!proof.walls.empty() && !proof.spread());
