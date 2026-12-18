@@ -32,3 +32,16 @@ jobs:
           name: AimLabTrainer-v2.0-Preview
           path: AndroidPreview/out/AimLabTrainer-v2.0-Preview.apk
           if-no-files-found: error
+      - name: Test the exact ARM64 package on a fresh Android 15 emulator
+        timeout-minutes: 10
+        run: |
+          if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          bash AndroidPreview/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-emulator-evidence
+          path: AndroidPreview/smoke/
+          if-no-files-found: warn
