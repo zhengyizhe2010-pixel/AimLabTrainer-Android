@@ -26,7 +26,7 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
           fi
           export ANDROID_NDK_ROOT="${ANDROID_NDK_LATEST_HOME:-}"
-          python3 -c "from PIL import Image; print(Image.Resampling.LANCZOS)" || python3 -m pip install 'Pillow==11.2.1'
+          python3 -c "from PIL import Image; print(Image.Resampling.LANCZOS)" || python3 -m pip install --only-binary=:all: 'Pillow>=12,<14'
           bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
