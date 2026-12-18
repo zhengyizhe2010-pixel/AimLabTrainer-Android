@@ -1,19 +1,87 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#10151d"><title>靶场自动射击训练</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<title>Aim Lab · 训练场</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#10151d;color:#edf2f7;font:16px system-ui,"Noto Sans SC",sans-serif;min-height:100vh;display:flex;justify-content:center}.app{width:min(100%,760px);padding:18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.tag{color:#ff4655;font-weight:800;letter-spacing:1px}.sub{color:#9aa7b5;font-size:13px}.arena{position:relative;margin-top:16px;background:radial-gradient(ellipse at center,#263748,#111923 70%);border:1px solid #344454;border-radius:16px;overflow:hidden;aspect-ratio:4/3;touch-action:manipulation}.arena:before,.arena:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 49.8%,#ffffff0b 50%,transparent 50.2%),linear-gradient(90deg,transparent 49.8%,#ffffff0b 50%,transparent 50.2%);background-size:100% 100%}.target{position:absolute;width:42px;height:64px;transform:translate(-50%,-50%);border:2px solid #ff6873;border-radius:22px 22px 12px 12px;background:linear-gradient(#ff4655 0 30%,#303b49 30%);box-shadow:0 0 18px #ff465566;display:none}.target:before{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#e8c7a8;top:-19px;left:9px;border:2px solid #26313d}.target:after{content:"";position:absolute;left:17px;top:25px;width:5px;height:5px;border-radius:50%;background:white;box-shadow:8px 0 white}.cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);pointer-events:none}.cross:before,.cross:after{content:"";position:absolute;background:#fff;width:2px;height:22px;left:10px}.cross:after{transform:rotate(90deg)}.hud{position:absolute;left:12px;right:12px;top:10px;display:flex;justify-content:space-between;color:#c8d2dc;font-size:12px;text-shadow:0 1px 3px #000}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.stat{background:#1a2531;border:1px solid #2c3a49;border-radius:12px;padding:12px;text-align:center}.num{font-size:23px;font-weight:800}.lbl{font-size:12px;color:#9aa7b5}.controls{display:flex;gap:9px;flex-wrap:wrap}.btn{flex:1;min-width:120px;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:15px;background:#ff4655;color:white}.btn.secondary{background:#273545;color:#e9eff5;border:1px solid #3b4a5a}.btn:disabled{opacity:.45}.note{font-size:12px;color:#8796a5;line-height:1.5;margin-top:14px}
-</style></head><body><main class="app"><div class="top"><div><div class="tag">AIM LAB · 训练模拟器</div><div class="sub">独立靶场 · 不连接 VALORANT</div></div><div class="sub">离线练习</div></div><div class="arena" id="arena"><div class="hud"><span id="state">准备就绪</span><span id="timer">30.0s</span></div><div class="target" id="target"></div><div class="cross"></div></div><div class="stats"><div class="stat"><div class="num" id="hits">0</div><div class="lbl">命中</div></div><div class="stat"><div class="num" id="shots">0</div><div class="lbl">模拟射击</div></div><div class="stat"><div class="num" id="accuracy">0%</div><div class="lbl">命中率</div></div></div><div class="controls"><button class="btn" id="start">开始训练</button><button class="btn secondary" id="auto" disabled>自动射击：关</button><button class="btn secondary" id="reset">重置</button></div><p class="note">说明：这是独立的虚拟目标训练演示。开启自动射击后，系统只会对本页面随机出现的靶子进行模拟判定，不读取屏幕、不控制其他应用，也不连接任何线上游戏。</p></main>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111b20;color:#fff;font-family:system-ui,"Noto Sans SC",sans-serif;touch-action:none;user-select:none}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 4px #000}
+.top{position:absolute;left:2.5%;right:2.5%;top:2%;display:flex;justify-content:space-between;align-items:flex-start}
+.panel{background:#0b141bc9;border:1px solid #ffffff26;border-radius:10px;padding:8px 13px;backdrop-filter:blur(5px)}
+.brand{font-size:12px;letter-spacing:2px;color:#9fd6cb;font-weight:900}.mode{font-size:11px;color:#b9c9c8;margin-top:3px}
+.metrics{display:flex;gap:8px}.metric{text-align:center;min-width:62px}.metric b{display:block;font-size:19px}.metric small{font-size:10px;color:#b9c9c8}
+.status{position:absolute;left:50%;top:4%;transform:translateX(-50%);font-size:12px;color:#f3e7bd;background:#071015a8;padding:6px 12px;border-radius:20px;white-space:nowrap}
+.bottom{position:absolute;left:2.5%;right:2.5%;bottom:2.5%;display:flex;justify-content:space-between;align-items:end;gap:10px}
+.weapon{font-weight:800;font-size:16px}.weapon small{display:block;font-size:10px;color:#b9c9c8;font-weight:500;margin-top:3px}
+.controls{display:flex;gap:8px;pointer-events:auto}.btn{border:1px solid #ffffff3d;border-radius:10px;background:#101e25df;color:white;padding:11px 16px;font-weight:800;font-size:13px;min-width:76px}.btn.primary{background:#d5a94c;color:#182027;border:0}.btn:active{transform:scale(.96)}
+.hint{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);font-size:11px;color:#f0e5c4;background:#0710158c;padding:6px 10px;border-radius:20px;white-space:nowrap}
+#toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-weight:900;font-size:18px;color:#ffe08a;opacity:0;transition:opacity .12s}
+#startScreen{position:absolute;inset:0;background:#0b1519d9;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+.startCard{width:min(430px,90vw);background:#15242a;border:1px solid #ffffff2b;border-radius:18px;padding:24px}
+.startCard h1{margin:0 0 8px;font-size:25px;letter-spacing:2px}.startCard p{font-size:13px;line-height:1.7;color:#b8c9c7}.startCard button{margin-top:10px;width:100%;padding:14px;border:0;border-radius:11px;background:#d5a94c;font-weight:900;font-size:16px;color:#142027}
+@media(orientation:portrait){#rotate{display:flex}}
+#rotate{display:none;position:absolute;inset:0;background:#101820;z-index:10;align-items:center;justify-content:center;text-align:center;padding:30px;font-weight:700}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="hud">
+ <div class="top">
+  <div class="panel"><div class="brand">AIM LAB · RANGE</div><div class="mode">独立离线训练场</div></div>
+  <div class="metrics">
+   <div class="panel metric"><b id="score">0</b><small>命中</small></div>
+   <div class="panel metric"><b id="shots">0</b><small>射击</small></div>
+   <div class="panel metric"><b id="rate">0%</b><small>命中率</small></div>
+  </div>
+ </div>
+ <div class="status" id="status">训练准备就绪</div>
+ <div id="toast">命中 +1</div>
+ <div class="hint" id="hint">点击靶子射击 · 点击空白处练习瞄准</div>
+ <div class="bottom">
+  <div class="panel weapon">训练步枪 <small>虚拟模拟 · 无限训练弹药</small></div>
+  <div class="controls"><button class="btn" id="reset">重置</button><button class="btn" id="pause">暂停</button><button class="btn primary" id="fire">射击</button></div>
+ </div>
+</div>
+<div id="startScreen"><div class="startCard"><h1>训练场</h1><p>横屏靶场训练 · 多距离移动靶 · 命中统计<br>点击靶子或按右下角射击按钮进行练习。<br>这是原创离线模拟场景，不使用 PUBG 素材，也不连接其他游戏。</p><button id="begin">进入训练场</button></div></div>
+<div id="rotate">请将设备横屏使用</div>
 <script>
-const arena=document.getElementById('arena'),target=document.getElementById('target');let hits=0,shots=0,active=false,auto=false,left=30,loop=null,clock=null;
-const $=id=>document.getElementById(id);function stats(){$('hits').textContent=hits;$('shots').textContent=shots;$('accuracy').textContent=(shots?Math.round(hits/shots*100):0)+'%'}
-function spawn(){if(!active)return;target.style.left=(8+Math.random()*84)+'%';target.style.top=(16+Math.random()*68)+'%';target.style.display='block';target.dataset.live='1';if(auto)setTimeout(()=>{if(active&&auto&&target.dataset.live==='1')fire(true)},220+Math.random()*260)}
-function fire(isAuto=false){if(!active||target.dataset.live!=='1')return;shots++;hits++;target.dataset.live='0';target.style.display='none';stats();$('state').textContent=isAuto?'自动命中 +1':'命中 +1';setTimeout(spawn,260)}
-function end(){active=false;auto=false;clearInterval(loop);clearInterval(clock);target.style.display='none';$('start').disabled=false;$('auto').disabled=true;$('auto').textContent='自动射击：关';$('state').textContent='训练结束'}
-$('start').onclick=()=>{hits=0;shots=0;left=30;active=true;auto=false;stats();$('start').disabled=true;$('auto').disabled=false;$('state').textContent='训练进行中';$('timer').textContent='30.0s';spawn();clock=setInterval(()=>{left-=.1;$('timer').textContent=Math.max(0,left).toFixed(1)+'s';if(left<=0)end()},100);loop=setInterval(()=>{if(active&&target.dataset.live!=='1')spawn()},900)};
-$('auto').onclick=()=>{auto=!auto;$('auto').textContent='自动射击：'+(auto?'开':'关');if(auto&&active&&target.dataset.live==='1')setTimeout(()=>fire(true),150)};
-arena.addEventListener('click',e=>{if(!active||auto||target.dataset.live!=='1')return;const b=target.getBoundingClientRect();if(e.clientX>=b.left-8&&e.clientX<=b.right+8&&e.clientY>=b.top-8&&e.clientY<=b.bottom+8)fire(false);else{shots++;stats();$('state').textContent='未命中'}});
-$('reset').onclick=()=>{end();hits=0;shots=0;left=30;stats();$('timer').textContent='30.0s';$('state').textContent='准备就绪';$('start').disabled=false};
-</script></body></html>
+(()=> {
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+let w=0,h=0,dpr=1,targets=[],hits=0,shots=0,running=false,paused=false,last=0,toastTimer=0,flash=0;
+const $=id=>document.getElementById(id);
+function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);$('rotate').style.display=innerHeight>innerWidth?'flex':'none';}
+addEventListener('resize',resize);resize();
+function makeTarget(){let lane=Math.floor(Math.random()*3),depth=[.30,.48,.66][lane];return{x:w*(.18+Math.random()*.64),y:h*(.42+lane*.105),r:Math.max(13,depth*31),speed:(Math.random()>.5?1:-1)*(18+Math.random()*35)*(1.1-depth),dir:Math.random()>.5?1:-1,depth,alive:true,age:0};}
+function reset(){hits=0;shots=0;targets=[];for(let i=0;i<5;i++)targets.push(makeTarget());updateStats();$('status').textContent='训练进行中';}
+function updateStats(){$('score').textContent=hits;$('shots').textContent=shots;$('rate').textContent=(shots?Math.round(hits/shots*100):0)+'%';}
+function poly(points,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...points[0]);for(let p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fill();}
+function drawBackground(t){
+ const sky=ctx.createLinearGradient(0,0,0,h*.65);sky.addColorStop(0,'#78989a');sky.addColorStop(1,'#c0b995');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ poly([[0,h*.42],[w*.18,h*.27],[w*.38,h*.4],[w*.62,h*.25],[w,h*.4],[w,h*.65],[0,h*.65]],'#64786d');
+ poly([[0,h*.53],[w*.23,h*.43],[w*.5,h*.5],[w*.78,h*.4],[w,h*.5],[w,h*.7],[0,h*.7]],'#526957');
+ let ground=ctx.createLinearGradient(0,h*.55,0,h);ground.addColorStop(0,'#6b7255');ground.addColorStop(1,'#303e34');ctx.fillStyle=ground;ctx.fillRect(0,h*.53,w,h*.47);
+ // Range lanes and distance marks
+ for(let i=0;i<5;i++){let y=h*(.59+i*.075);ctx.strokeStyle='rgba(235,224,180,.25)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(w*.08,y);ctx.lineTo(w*.92,y);ctx.stroke();}
+ for(let i=0;i<4;i++){let x=w*(.18+i*.21);ctx.strokeStyle='rgba(20,35,30,.25)';ctx.beginPath();ctx.moveTo(w*.5,h*.55);ctx.lineTo(x,h);ctx.stroke();}
+ // silhouette boards
+ for(let i=0;i<6;i++){let x=w*(.10+i*.16),y=h*(.49+(i%2)*.035);ctx.fillStyle='#3b4b40';ctx.fillRect(x-3,y,6,h*.13);ctx.fillStyle='#d3c9a9';ctx.fillRect(x-17,y-20,34,22);ctx.strokeStyle='#6d6754';ctx.strokeRect(x-17,y-20,34,22);}
+}
+function drawTarget(a){let r=a.r,x=a.x,y=a.y;ctx.save();ctx.translate(x,y);ctx.fillStyle='#29342e';ctx.fillRect(-r*.12,r*.55,r*.24,r*.9);ctx.fillStyle='#d9d2b9';ctx.beginPath();ctx.roundRect(-r*.62,-r*.2,r*1.24,r*1.55,r*.12);ctx.fill();ctx.strokeStyle='#5b5a4b';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#a94e3d';ctx.beginPath();ctx.arc(0,r*.32,r*.23,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f0e4c7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,r*.32,r*.12,0,Math.PI*2);ctx.stroke();ctx.restore();}
+function crosshair(){let x=w/2,y=h*.53;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.shadowColor='#000';ctx.shadowBlur=3;ctx.beginPath();ctx.moveTo(x-16,y);ctx.lineTo(x-5,y);ctx.moveTo(x+5,y);ctx.lineTo(x+16,y);ctx.moveTo(x,y-16);ctx.lineTo(x,y-5);ctx.moveTo(x,y+5);ctx.lineTo(x,y+16);ctx.stroke();ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fillStyle='#e9e6d7';ctx.fill();ctx.shadowBlur=0;}
+function frame(ts){let dt=Math.min((ts-last)/1000||0,.04);last=ts;if(running&&!paused){for(let a of targets){a.x+=a.speed*a.dir*dt;a.age+=dt;if(a.x<w*.07||a.x>w*.93)a.dir*=-1;}if(targets.length<7&&Math.random()<dt*.7)targets.push(makeTarget());targets=targets.filter(a=>a.alive&&a.age<16);if(targets.length<3)targets.push(makeTarget());}
+ drawBackground(ts);for(let a of targets)drawTarget(a);crosshair();
+ if(flash>0){ctx.fillStyle='rgba(255,220,140,'+(flash*.28)+')';ctx.fillRect(0,0,w,h);flash=Math.max(0,flash-dt*5);}
+ requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+function shootAt(x,y){if(!running||paused)return;shots++;let chosen=null,best=Infinity;for(let a of targets){let dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);if(d<a.r*.85&&d<best){best=d;chosen=a;}}if(chosen){chosen.alive=false;hits++;$('toast').textContent='命中 +1';$('toast').style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.opacity=0,450);}else{$('toast').textContent='未命中';$('toast').style.opacity=.85;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.opacity=0,350);}flash=.7;updateStats();}
+canvas.addEventListener('pointerdown',e=>shootAt(e.clientX,e.clientY));
+$('fire').onclick=()=>shootAt(w/2,h*.53);
+$('begin').onclick=()=>{$('startScreen').style.display='none';running=true;paused=false;reset();};
+$('reset').onclick=()=>{reset();paused=false;$('pause').textContent='暂停';};
+$('pause').onclick=()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'继续':'暂停';$('status').textContent=paused?'训练已暂停':'训练进行中';};
+})();
+</script>
+</body></html>
