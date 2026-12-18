@@ -40,12 +40,12 @@ adb shell wm density 300
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.2-Courtyard.apk
+apk=out/AimLabTrainer-v2.3-Vista.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.courtyardfx
+app=com.aimlab.trainer.vista
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 12
+sleep 17
 take() {
     adb exec-out screencap -p > "smoke/$1.png"
     adb shell pidof "$app"
@@ -56,6 +56,22 @@ take range
 read -r w h < <(python3 -c 'import struct;print(*struct.unpack(">II",open("smoke/range.png","rb").read()[16:24]))')
 echo "Frame $w x $h"
 test "$w" -gt "$h"
+adb shell input tap "$((w*922/1000))" "$((h/4))"
+sleep 2
+take player
+adb shell input tap "$((w*76/1000))" "$((h-70*h/720))"
+sleep 2
+take outfit
+adb shell input swipe "$((w*32/100))" "$((h/2))" "$((w*544/1000))" "$((h/2))" 680
+sleep 2
+take rotate
+adb shell input tap "$((w-110*h/720))" "$((h*53/720))"
+sleep 2
+adb shell input tap "$((w*839/1000))" "$((h/4))"
+sleep 2
+take first-person
+adb shell input tap "$((w*839/1000))" "$((h/4))"
+sleep 1
 adb shell input tap "$((w*875/1000))" "$((h*679/1000))"
 sleep 2
 take after-tap
@@ -88,7 +104,7 @@ sleep 2
 take changed
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.RangeActivity"
-sleep 11
+sleep 16
 take reopened
 # A tap at the saved position should score even after process death.
 adb shell input tap "$((w*840/1000))" "$((h*540/1000))"

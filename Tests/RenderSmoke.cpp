@@ -6,6 +6,11 @@
 using GLuint=unsigned;using GLint=int;using GLenum=unsigned;using GLsizei=int;
 #define GL_ARRAY_BUFFER 0x8892
 #define GL_FLOAT 0x1406
+#define GL_TEXTURE2 0x84C2
+#define GL_TEXTURE_2D_ARRAY 0x8C1A
+#define GL_RGBA8 0x8058
+#define GL_RGBA 0x1908
+#define GL_LINEAR_MIPMAP_LINEAR 0x2703
 #define GL_FALSE 0
 #define GL_TRUE 1
 #define GL_ONE 1
@@ -63,6 +68,9 @@ void glTexImage2D(unsigned,int,int,int,int,int,unsigned,unsigned,const void*);
 void glViewport(int,int,int,int);void glEnable(unsigned);void glDisable(unsigned);
 void glClearColor(float,float,float,float);void glClear(unsigned);void glUseProgram(unsigned);
 int glGetUniformLocation(unsigned,const char*);void glUniform1i(int,int);void glUniform3f(int,float,float,float);void glUniform2f(int,float,float);
+void glTexStorage3D(unsigned,int,unsigned,int,int,int);
+void glTexSubImage3D(unsigned,int,int,int,int,int,int,int,unsigned,unsigned,const void*);
+void glGenerateMipmap(unsigned);
 void glDepthMask(unsigned char);void glBlendFunc(unsigned,unsigned);unsigned glGetError();void glReadPixels(int,int,int,int,unsigned,unsigned,void*);
 }
 #include "Renderer.h"
@@ -87,6 +95,14 @@ int main(int argc,char** argv){
     std::fclose(font);
     graphics.init(pixels.data(),ids,adv,count);
     if(!graphics.error.empty()){std::fprintf(stderr,"%s\n",graphics.error.c_str());return 3;}
+    std::vector<unsigned char> layer(graphics.layerBytes);
+    const char* assets=std::getenv("TRAINER_MAPS");
+    if(!assets)assets="../demo23/assets";
+    for(int i=0;i<graphics.layers;i++){
+        FILE* data=std::fopen((std::string(assets)+"/ph"+std::to_string(i)+".bin").c_str(),"rb");assert(data);
+        assert(std::fread(layer.data(),1,layer.size(),data)==layer.size());std::fclose(data);
+        graphics.loadLayer(i,layer.data());
+    }
     ui.setWorld(graphics.staticWorld);ui.resize(w,h);graphics.size(w,h);
     auto snap=[&](const char* name){
         ui.compose();graphics.render(ui);
@@ -97,6 +113,12 @@ int main(int argc,char** argv){
         for(int y=h-1;y>=0;y--)for(int x=0;x<w;x++)std::fwrite(&rgba[(y*w+x)*4],1,3,f);
         std::fclose(f);
     };
+    ui.clock=6;snap("third");ui.act(Loft::ShowPlayer);snap("front");ui.orbit=-.21f;snap("back");ui.orbit=-1.56f;snap("side");
+    ui.orbit=2.47f;ui.inspectionZoom=1;snap("inspect");ui.act(Loft::ShowReturn);ui.duck=true;ui.advance(.25f);snap("duck");ui.start(Loft::Still,0);
+    ui.clock=6;ui.emitPulse();ui.advance(.014f);snap("active");ui.advance(.19f);
+    ui.switchTo(1);ui.advance(.25f);ui.advance(.21f);ui.emitPulse();ui.advance(.01f);snap("third-ak");
+    ui.switchTo(0);ui.start(Loft::Still,0);
+    ui.flipView();ui.clock=0;
     snap("loft");ui.clock=5;snap("clean");ui.open(Loft::Options);snap("options");ui.open(Loft::Edit);snap("edit");
     ui.open(Loft::Loadout);snap("loadout");ui.open(Loft::Sessions);snap("sessions");
     ui.start(Loft::Strafe,30);ui.switchTo(1);ui.advance(.25f);ui.advance(.25f);ui.yaw=.32f;snap("strafe");

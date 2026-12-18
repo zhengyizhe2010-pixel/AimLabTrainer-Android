@@ -34,8 +34,8 @@ struct Axes {
     }
 };
 enum Mode { Still, Strafe, Reflex, Mixed, Modes };
-enum Control { Stick, Pulse, Focus, Jump, Duck, Charge, Arsenal, Swap, LeftFire, Controls };
-enum Screen { Live, Pause, Options, Edit, Loadout, Sessions, Results };
+enum Control { Stick, Pulse, Focus, Jump, Duck, Charge, Arsenal, Swap, LeftFire, ChangeView, Showcase, Controls };
+enum Screen { Live, Pause, Options, Edit, Loadout, Sessions, Results, Inspect };
 enum Sound { Emit=1, Ping=2, Center=4, Recharge=8, Select=16, Finished=32 };
 struct Device { const char* name; int cells; float interval,fill,bounce; bool held; uint32_t accent; };
 inline const Device& device(int kind) {
@@ -52,18 +52,19 @@ struct Layout {
     Button key[Controls]={
         {.135f,.762f,1,.82f,1},{.875f,.679f,1,.90f,1},{.923f,.431f,1,.85f,1},
         {.928f,.884f,1,.79f,1},{.808f,.876f,1,.78f,1},{.754f,.698f,1,.83f,1},
-        {.500f,.913f,1,.92f,1},{.074f,.246f,.9f,.72f,1},{.095f,.454f,1,.79f,1}
+        {.500f,.913f,1,.92f,1},{.074f,.246f,.9f,.72f,1},{.095f,.454f,1,.79f,1},
+        {.839f,.25f,.85f,.9f,1},{.922f,.25f,.85f,.86f,1}
     };
 };
 struct Profile {
-    uint32_t format=0x414c3220u;
-    int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0,vfx=1;
+    uint32_t format=0x414c3230u;
+    int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0,vfx=1,third=1;
     int best[Modes][2]={};
     Layout layouts[3];
     bool valid() const {
-        if(format!=0x414c3220u || quality<0 || quality>2 || rate<0 || rate>4 ||
+        if(format!=0x414c3230u || quality<0 || quality>2 || rate<0 || rate>4 ||
            sensitivity<20 || sensitivity>200 || ads<15 || ads>150 || slot<0 || slot>2 || gear<0 || gear>2 ||
-           (sound&~1) || (showFps&~1) || (vfx&~1)) return false;
+           (sound&~1) || (showFps&~1) || (vfx&~1) || (third&~1)) return false;
         for(const auto& m:best) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& l:layouts) for(const auto& k:l.key)
             if(!(k.x>=0 && k.x<=1 && k.y>=0 && k.y<=1 && k.scale>=.59f &&
@@ -81,7 +82,7 @@ enum Finish : uint32_t {
     Brick=2u<<24, Plaster=3u<<24, Tile=4u<<24, Paving=5u<<24, Glass=6u<<24,
     Timber=7u<<24, Leaves=8u<<24, Lawn=9u<<24, Stone=10u<<24, Slats=11u<<24,
     Steel=12u<<24, Bark=13u<<24, Sky=14u<<24, Rubber=15u<<24, Fabric=16u<<24,
-    Leather=17u<<24, Ash=18u<<24, Trunk=19u<<24, Brass=20u<<24
+    Leather=17u<<24, Ash=18u<<24, Trunk=19u<<24, Brass=20u<<24, Visor=21u<<24
 };
 struct Solid {
     V p,size;
@@ -124,6 +125,7 @@ struct Course {
     ShotFX events[maxFX];
     int displayed=0;
     Pose pose()const{
+        if(thirdPerson())return externalPose();
         const bool pistol=cfg.gear==2,ak=cfg.gear==1;
         float dip=refill>0?std::sin(Tau*.5f*refill/gun().fill):0;
         float sway=std::sin(walk)*speed;
@@ -143,7 +145,7 @@ struct Course {
     }
     const ShotFX& lastFX()const{return events[shots%maxFX];}
     float heat()const{
-        if(!shots || cfg.gear!=lastFX().gear)return 0;
+        if(screen==Inspect || !shots || cfg.gear!=lastFX().gear)return 0;
         float t=visualTime-lastFX().birth;
         float k=cap((.073f-t)/.060f,0,1);
         return k*k*(cfg.vfx?1.f:.18f);
@@ -239,9 +241,51 @@ struct Course {
     int accuracy() const {return shots?(int)std::round(100.0*hits/shots):0;}
     int best() const {return seconds?cfg.best[mode][seconds==60]:0;}
     int remaining() const {return int(std::ceil(std::max(0.f,float(seconds)-clock)));}
-    V eye() const { return pos+V{0,0,164+lift-crouch*53+std::sin(walk*2)*speed*1.25f}; }
-    Axes view() const {return Axes::rotation(yaw,pitch);}
-    float tanHalfVertical() const {return .535f-focus*.193f;}
+    float orbit=2.43f,inspectHeight=0,inspectionZoom=0;
+    bool thirdPerson() const {return screen==Inspect || (cfg.third && focus<.53f);}
+    V head() const {return pos+V{0,0,164+lift-crouch*53+std::sin(walk*2)*speed*1.25f};}
+    V centre()const {return screen==Inspect?V{0,0,88+inspectionZoom*48}:head();}
+    float bodyYaw()const{return screen==Inspect?.0f:yaw;}
+    float bodyPitch()const{return screen==Inspect?-.24f:pitch;}
+    V base()const{return screen==Inspect?V{}:pos+V{0,0,lift};}
+    V eye()const{
+        if(screen==Inspect)return centre()-Axes::rotation(orbit,-.068f+inspectHeight).f*(262-inspectionZoom*115);
+        if(!thirdPerson())return head();
+        Axes basis=Axes::rotation(yaw,pitch);
+        float change=cap(focus/.53f,0,1);
+        V d=basis.apply({-145+67*change,90-55*change,-11+10*change});
+        V p=head()+d;
+        p.z=std::max(p.z,16.f);
+        p.x=std::max(p.x,-630.f);
+        return p;
+    }
+    Axes view()const{
+        if(screen==Inspect)return Axes::rotation(orbit,-.068f+inspectHeight);
+        Axes a=Axes::rotation(yaw,pitch);
+        if(!thirdPerson())return a;
+        V d=head()+a.f*930-eye();
+        return Axes::rotation(std::atan2(d.y,d.x),std::atan2(d.z,std::sqrt(d.x*d.x+d.y*d.y)));
+    }
+    float tanHalfVertical() const {return screen==Inspect?.465f:.535f-focus*.193f;}
+    void flipView(){cfg.third^=1;zoom=false;focus=0;dirty=true;sound(Select);}
+    V chest()const{
+        if(screen==Inspect)return {0,0,140.f+std::sin(visualTime*2.3f)*.28f};
+        return pos+V{0,0,140+lift-47*crouch+std::sin(walk*2)*speed*1.77f+.34f*std::sin(visualTime*2.3f)};
+    }
+    Pose externalPose()const{
+        const bool pistol=cfg.gear==2,ak=cfg.gear==1,show=screen==Inspect;
+        float dip=!show&&refill>0?std::sin(Tau*.50f*refill/gun().fill):0;
+        float slope=cap(bodyPitch(),-.94f,.84f);
+        float recoil=show?0:std::min(flare*13,1.f);
+        Axes basis=Axes::rotation(bodyYaw(),0);
+        V anchor=chest()+basis.apply({4,pistol?7.8f:14.4f,7.37f});
+        Pose v;
+        v.frame=basis.local(Axes::rotation(pistol?-.062f:-.105f,slope+.031f+recoil*.026f+dip*.24f,-dip*.63f));
+        v.root=anchor+v.frame.apply({(pistol?46.f:26.f)-recoil*2.7f-dip*8.f,.0f,-dip*6.4f});
+        v.muzzle=v.root+v.frame.apply({pistol?15.9f:(ak?50.f:47.f),0,pistol?1.72f:1.1f});
+        v.side=v.root+v.frame.apply({pistol?5.6f:8.2f,pistol?2.3f:2.9f,pistol?2.2f:1.7f});
+        return v;
+    }
     void sound(int s){if(cfg.sound)sounds|=s;}
     void cancel(){right=forward=0;firing=false;}
     void switchTo(int index) {
@@ -337,6 +381,7 @@ struct Course {
         }
     }
     void advance(float dt){
+        if(screen==Inspect && dt>0){visualTime+=std::min(dt,.1f);return;}
         if(screen!=Live || !(dt>0))return;
         dt=std::min(dt,.25f);
         while(dt>.000001f && screen==Live){

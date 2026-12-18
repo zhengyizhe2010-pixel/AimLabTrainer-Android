@@ -1,5 +1,18 @@
 # Courtyard · sound credits
 
+## Version 2.3
+
+Gunshot, Gunshot echo, Automatic machine gunfire and Gun magazine load courtesy of [elevenlabs.io](https://elevenlabs.io/zh/sound-effects/gunshot). These effects were cut, layered and level-matched as short in-game cues. Attribution is displayed in the equipment menu. The original downloads are not included. Plate responses and interface cues are generated separately.
+
+| In-game cue | ElevenLabs source | Original MP3 SHA-256 |
+| --- | --- | --- |
+| M4 | Automatic machine gunfire, with a short echo layer | c85b31079a96e9da48de03a103ad7092d95933a9efcc4f3da2a3b556038ebdaa |
+| AK | Gunshot | 76036329f1717b63554839ba55f9b7e0f0b6bfe6fb3eb523abb5579679a9dd98 |
+| P9, echo layer | Gunshot echo | b8e1d34645d11d69f6211ab34fd5961f764b89e552e46b47200c302169de0ea2 |
+| Reload | Gun magazine load | 2b05cc1d8a3855692c89ffa6505ce645cb5ed0935c2a1bcf2421e93f78e1cc24 |
+
+## Versions 2.1 and 2.2
+
 The three firing effects are adapted from The Free Firearm Sound Library by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney. The recordings are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 [Original collection](https://opengameart.org/content/the-free-firearm-sound-library) · [Source and CC0 manifest](https://github.com/euuuuuuan/fatal-funnel-public/blob/main/CREDITS.md) · [CC0 clips](https://github.com/euuuuuuan/fatal-funnel-public/tree/main/apps/game/public/sfx).
@@ -10,4 +23,4 @@ The three firing effects are adapted from The Free Firearm Sound Library by Ben 
 | rifle_762.mp3 | fe6666832d7e4ae52bdb23565181a077e7afb763e9ca06ad24c18b4a58ff91a2 |
 | pistol_9mm.mp3 | 9c21d987d1d8622441a8af64b949d55f7867bf70b652a9c0f81fa6024288d304 |
 
-Edits include trimming to individual events, tone shaping, early reflections, a short courtyard tail and peak limiting. RangeSounds.inl stores the finished mono samples for offline playback. Interface and plate sounds are generated separately.
+Edits include trimming to individual events, tone shaping, early reflections, a short courtyard tail and peak limiting. The original versions of RangeSounds.inl store the finished mono samples for offline playback. Interface and plate sounds are generated separately.

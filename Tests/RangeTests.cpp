@@ -75,7 +75,7 @@ int main(){
     android.touch(0,0,210,548);android.touch(0,1,46,548);android.advance(.25f);
     assert(android.pos.y<afterRight);android.touch(0,2,0,0);
     Scene scene;scene.hall();assert(scene.solids.size()>750);
-    Course proof;
+    Course proof;proof.cfg.third=0;
     proof.setWorld(scene.solids);
     assert(!proof.walls.empty() && !proof.spread());
     proof.emitPulse();
@@ -167,5 +167,36 @@ int main(){
     std::printf("Courtyard: %zu static components\n",scene.solids.size());
     for(int i=0;i<3;i++){ui.switchTo(i);scene.handheld(ui);assert(scene.solids.size()>30);}
     scene.targets(ui);assert(scene.solids.size()>40);
+    UI player;player.resize(1560,720);player.setWorld(proof.walls);
+    assert(player.thirdPerson() && player.eye().x<0 && player.pose().side.x<60);
+    auto button=[&](int index){
+        auto key=player.area(index);
+        player.touch(2,0,key.x,key.y);player.touch(2,2,0,0);
+    };
+    button(Pulse);assert(player.hits==1 && player.centers==1 && player.lastFX().plate);
+    button(ChangeView);assert(!player.cfg.third && !player.thirdPerson());
+    UI copyView;assert(copyView.restore(&player.cfg,sizeof player.cfg)&&!copyView.cfg.third);
+    button(ChangeView);button(Focus);player.advance(.21f);
+    assert(!player.thirdPerson()&&player.zoom);
+    button(Focus);player.advance(.23f);assert(player.thirdPerson());
+    button(Showcase);float spin=player.orbit;
+    player.touch(8,0,845,428);player.touch(8,1,1370,470);player.touch(8,2,0,0);
+    assert(player.screen==Inspect && player.orbit!=spin);
+    int hitsBefore=player.shots;player.emitPulse();assert(player.shots==hitsBefore);
+    player.act(ShowZoom);player.act(ShowNext);
+    assert(player.cfg.gear==1 && player.inspectionZoom==1);
+    player.back();assert(player.screen==Live);
+    for(int i=0;i<46;i++){
+        player.yaw=.23f*i;player.pitch=1.21f*std::sin(.31f*i);
+        player.pos={-437.f,(i%2?753.f:-753.f),0};
+        player.crouch=(i%2?.8f:0.f);player.lift=i%3?0.f:47.f;
+        player.cfg.gear=i%3;player.walk=i*.2f;player.speed=.76f;
+        auto view=player.view();
+        assert(player.eye().z>0&&player.eye().x>-661&&std::abs(view.f.dot(view.r))<.0001f);
+        scene.handheld(player);
+        assert(scene.triangles.size()>10000&&scene.triangles.size()%3==0);
+        for(auto& v:scene.triangles)assert(std::isfinite(v.n.dot(v.n))&&std::isfinite(v.p.dot(v.p)));
+    }
+    std::puts("First & third person, centered shot, scope return, outfit orbit and animated character mesh passed");
     std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

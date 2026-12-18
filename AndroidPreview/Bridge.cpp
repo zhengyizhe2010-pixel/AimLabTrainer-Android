@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <android/asset_manager_jni.h>
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <memory>
@@ -8,7 +9,7 @@ struct Session {
     UI ui;
     std::unique_ptr<Renderer> gl;
 };
-#define LOFT(name) Java_com_aimlab_trainer_courtyardfx_RangeActivity_##name
+#define LOFT(name) Java_com_aimlab_trainer_vista_RangeActivity_##name
 static Session& session(jlong handle){return *reinterpret_cast<Session*>(handle);}
 extern "C" JNIEXPORT jlong JNICALL LOFT(create)(JNIEnv* env,jclass,jbyteArray saved){
     auto* state=new Session;
@@ -23,7 +24,7 @@ extern "C" JNIEXPORT jlong JNICALL LOFT(create)(JNIEnv* env,jclass,jbyteArray sa
 extern "C" JNIEXPORT void JNICALL LOFT(dispose)(JNIEnv*,jclass,jlong h){
     delete reinterpret_cast<Session*>(h);
 }
-extern "C" JNIEXPORT jboolean JNICALL LOFT(initGL)(JNIEnv* env,jclass,jlong h,jobject bitmap,jintArray ids,jfloatArray widths){
+extern "C" JNIEXPORT jboolean JNICALL LOFT(initGL)(JNIEnv* env,jclass,jlong h,jobject bitmap,jintArray ids,jfloatArray widths,jobject assetManager){
     auto& state=session(h);
     int n=env->GetArrayLength(ids);
     if(n>441||n>env->GetArrayLength(widths)||env->GetDirectBufferCapacity(bitmap)<1024*1024)return JNI_FALSE;
@@ -31,6 +32,23 @@ extern "C" JNIEXPORT jboolean JNICALL LOFT(initGL)(JNIEnv* env,jclass,jlong h,jo
     state.gl=std::make_unique<Renderer>();
     state.gl->init(static_cast<unsigned char*>(env->GetDirectBufferAddress(bitmap)),chars,adv,n);
     state.ui.setWorld(state.gl->staticWorld);
+    AAssetManager* manager=AAssetManager_fromJava(env,assetManager);
+    if(!manager)return JNI_FALSE;
+    std::vector<uint8_t> pixels(Renderer::layerBytes);
+    for(int layer=0;layer<Renderer::layers;layer++){
+        std::string filename="ph"+std::to_string(layer)+".bin";
+        AAsset* file=AAssetManager_open(manager,filename.c_str(),AASSET_MODE_STREAMING);
+        if(!file)return JNI_FALSE;
+        size_t bytes=0;
+        while(bytes<pixels.size()){
+            int read=AAsset_read(file,pixels.data()+bytes,pixels.size()-bytes);
+            if(read<=0)break;
+            bytes+=size_t(read);
+        }
+        AAsset_close(file);
+        if(bytes!=pixels.size())return JNI_FALSE;
+        state.gl->loadLayer(layer,pixels.data());
+    }
     if(!state.gl->error.empty()){
         __android_log_print(ANDROID_LOG_ERROR,"AimLab","GL: %s",state.gl->error.c_str());
         return JNI_FALSE;

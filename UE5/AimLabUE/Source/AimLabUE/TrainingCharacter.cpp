@@ -3,6 +3,7 @@
 #include "RangeUI.h"
 #include "Misc/Base64.h"
 #include "RangeSounds.inl"
+#include "RangeLoad.inl"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/InputComponent.h"
@@ -131,10 +132,10 @@ void ATrainingCharacter::PlayCues(int32 Flags)
         Wave->NumChannels=1;
         Wave->Duration=Times[I];
         Wave->bLooping=false;
-        if (I==0)
+        if (I==0 || I==3)
         {
             TArray<uint8> Recording;
-            const FString BankEntry(ANSI_TO_TCHAR(CourtyardShots[Game->cfg.gear]));
+            const FString BankEntry(ANSI_TO_TCHAR((I==3 ? CourtyardLoad[0] : CourtyardShots[Game->cfg.gear])));
             if (FBase64::Decode(BankEntry, Recording) && Recording.Num()>0)
             {
                 const float Seconds=float(Recording.Num())/(2*SampleRate);
@@ -170,8 +171,9 @@ void ATrainingCharacter::Tick(float DeltaSeconds)
     Game->resize(W,H);
     Game->frame(DeltaSeconds);
     const Loft::V Eye=Game->eye();
+    const Loft::V Direction=Game->view().f;
     SetActorLocationAndRotation(FVector(Eye.x,Eye.y,Eye.z),
-        FRotator(FMath::RadiansToDegrees(Game->pitch),FMath::RadiansToDegrees(Game->yaw),0));
+        FVector(Direction.x,Direction.y,Direction.z).Rotation());
     Camera->SetFieldOfView(2.f*FMath::RadiansToDegrees(FMath::Atan(Game->tanHalfVertical()*float(W)/float(H))));
     if (IsValid(Room)) Room->Present(*Game);
     ApplySettings();

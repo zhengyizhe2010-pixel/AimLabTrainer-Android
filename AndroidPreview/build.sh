@@ -12,9 +12,10 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 mkdir -p "$d/classes" "$d/lib/arm64-v8a" out
 python3 prepare.py "$d"
+python3 materials.py "$d"
 "$cxx" -std=c++17 -O3 -fPIC -fvisibility=hidden -static-libstdc++ -shared -Wall -Wextra \
     -Wl,--no-undefined,-z,max-page-size=16384 -Wl,-soname,libloft.so -Wl,--strip-all \
-    -I../UE5/AimLabUE/Source/AimLabUE Bridge.cpp -lGLESv3 -llog -o "$d/lib/arm64-v8a/libloft.so"
+    -I../UE5/AimLabUE/Source/AimLabUE Bridge.cpp -lGLESv3 -landroid -llog -o "$d/lib/arm64-v8a/libloft.so"
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$android" -d "$d/classes" RangeActivity.java "$d/Glyphs.java"
 jar cf "$d/input.jar" -C "$d/classes" .
 "$bt/d8" --release --min-api 26 --lib "$android" --output "$d" "$d/input.jar"
@@ -29,12 +30,12 @@ if [[ -z "${LOFT_KEYSTORE:-}" ]]; then
     keytool -genkeypair -keystore "$LOFT_KEYSTORE" -alias preview -keyalg RSA -keysize 2048 \
         -validity 10000 -storepass:env LOFT_STORE_PASS -keypass:env LOFT_STORE_PASS -dname "CN=AimLab Android Preview"
 fi
-apk="out/AimLabTrainer-v2.2-Courtyard.apk"
+apk="out/AimLabTrainer-v2.3-Vista.apk"
 "$bt/apksigner" sign --ks "$LOFT_KEYSTORE" --ks-pass env:LOFT_STORE_PASS --key-pass env:LOFT_STORE_PASS --out "$apk" "$d/aligned.apk"
 "$bt/apksigner" verify --verbose --print-certs "$apk"
 "$bt/zipalign" -c -P 16 4 "$apk"
 "$bt/aapt2" dump badging "$apk" > "$d/manifest.txt"
-grep -F "package: name='com.aimlab.trainer.courtyardfx' versionCode='220' versionName='2.2'" "$d/manifest.txt"
-grep -F "launchable-activity: name='com.aimlab.trainer.courtyardfx.RangeActivity'" "$d/manifest.txt"
+grep -F "package: name='com.aimlab.trainer.vista' versionCode='230' versionName='2.3'" "$d/manifest.txt"
+grep -F "launchable-activity: name='com.aimlab.trainer.vista.RangeActivity'" "$d/manifest.txt"
 unzip -tq "$apk"
 sha256sum "$apk"

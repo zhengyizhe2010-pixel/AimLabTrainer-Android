@@ -26,12 +26,12 @@ inline const char* modeName(int i){
     static const char* names[]={"固定靶","移动靶","反应靶","混合靶"};return names[i];
 }
 inline const char* controlName(int i) {
-    static const char* names[]={"移动","发射","开镜","跳跃","蹲下","换弹","装备","快切","左开火"};return names[i];
+    static const char* names[]={"移动","发射","开镜","跳跃","蹲下","换弹","装备","快切","左开火","视角","角色"};return names[i];
 }
 enum Action {
     Resume=1,ChooseMode,ChooseGear,Setup,OpenEdit,ResetRun,EndRun,Back,Start,
     Less,More,LessADS,MoreADS,Normal,ToggleSound,ToggleFPS,Bigger,Smaller,Brighter,Fainter,Toggle,NextKey,
-    ResetLayout,SaveLayout,FlipBar,PauseNow,ToggleFX,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
+    ResetLayout,SaveLayout,FlipBar,PauseNow,ToggleFX,ShowPlayer,ShowReturn,ShowZoom,ShowNext,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
 };
 struct UI:Course {
     std::vector<Paint> draw;
@@ -69,7 +69,8 @@ struct UI:Course {
     }
     void background(){releaseAll();if(screen==Live)screen=Pause;}
     void back(){
-        if(screen==Live)open(Pause);
+        if(screen==Inspect)open(Live);
+        else if(screen==Live)open(Pause);
         else if(screen==Edit)open(Options);
         else if(screen==Results){open(Sessions);previous=Results;}
         else if(screen==Pause)open(Live);
@@ -99,6 +100,10 @@ struct UI:Course {
             case LessADS:case MoreADS:cfg.ads=std::max(15,std::min(150,cfg.ads+(a==MoreADS?5:-5)));dirty=true;break;
             case Normal:cfg.sensitivity=100;cfg.ads=65;dirty=true;break;
             case ToggleSound:cfg.sound^=1;dirty=true;break;
+            case ShowPlayer:orbit=2.43f;inspectHeight=0;inspectionZoom=0;open(Inspect);break;
+            case ShowReturn:open(Live);break;
+            case ShowZoom:inspectionZoom=1-inspectionZoom;break;
+            case ShowNext:switchTo((cfg.gear+1)%3);break;
             case ToggleFX:cfg.vfx^=1;dirty=true;break;
             case ToggleFPS:cfg.showFps^=1;dirty=true;break;
             case Bigger:case Smaller:b.scale=cap(b.scale+(a==Bigger?.1f:-.1f),.6f,1.6f);break;
@@ -144,6 +149,7 @@ struct UI:Course {
         if(event==0){
             compose();
             for(auto h:taps)if(h.contains(x,y)){act(h.act);return;}
+            if(screen==Inspect){finger[id]=Controls+2;lastX[id]=x;lastY[id]=y;return;}
             if(screen!=Live&&screen!=Edit)return;
             lastX[id]=x;lastY[id]=y;
             for(int i=Controls-1;i>=0;i--){
@@ -162,6 +168,8 @@ struct UI:Course {
                     case Duck:duck=!duck;break;
                     case Charge:reload();break;
                     case Arsenal:act(ChooseGear);break;
+                    case ChangeView:flipView();break;
+                    case Showcase:act(ShowPlayer);break;
                     case Swap:switchTo((cfg.gear+1)%3);break;
                 }
                 return;
@@ -171,7 +179,8 @@ struct UI:Course {
             int i=finger[id]-1;
             float dx=x-lastX[id],dy=y-lastY[id];
             lastX[id]=x;lastY[id]=y;
-            if(screen==Edit && i<Controls){
+            if(screen==Inspect){orbit=std::remainder(orbit-dx*.009f,Tau);inspectHeight=cap(inspectHeight+dy*.004f,-.47f,.32f);}
+            else if(screen==Edit && i<Controls){
                 auto& b=draft.key[i];auto c=area(i);
                 b.x=cap((c.x+dx)/width,0,1);b.y=cap((c.y+dy)/height,0,1);
             }else if(screen==Live){
@@ -226,6 +235,15 @@ struct UI:Course {
             ring(x,y,r*(i!=Focus?.42f:.51f),.058f*r,fg,a);
             for(int d:{-1,1}){seg(d*.62f,0,d*.31f,0);seg(0,d*.62f,0,d*.31f);}
             if(i!=Focus)ring(x,y,.115f*r,.213f*r,on?Mint:0xffb189,a);
+        }else if(i==ChangeView||i==Showcase){
+            if(i==ChangeView){
+                text(x,y-r*.17f,r*.52f,cfg.third?"TPP":"FPP",Mint);
+                text(x,y+r*.34f,r*.36f,"切换",fg);
+            }else{
+                ring(x,y-r*.31f,r*.207f,2.2f,fg,a);
+                seg(-.35f,.1f,0,-.04f);seg(.35f,.1f,0,-.04f);
+                text(x,y+r*.43f,r*.36f,"角色",fg);
+            }
         }else if(i==Swap||i==Charge){
             for(int d:{-1,1}){
                 seg(-.46f*d,-.21f*d,.48f*d,-.21f*d);
@@ -307,7 +325,7 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"选择训练":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"COURTYARD   /   2.2      ANDROID":"COURTYARD   /   2.2      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"COURTYARD   /   2.3      ANDROID":"COURTYARD   /   2.3      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
@@ -342,17 +360,41 @@ struct UI:Course {
             text(left+280,y+358,20,chosenTime?"个人最佳     "+num(cfg.best[chosenMode][chosenTime==60]):"暂停后可随时结算本轮成绩",Mint,0);
             tile(left+280,y+416,576,89,"开始新一轮",Start,2,24);
         }else if(screen==Loadout){
+            text(left+428,y+523,16,"开火与换弹音效    elevenlabs.io",Mist);
             const char* desc[]={"连续发射     轻回弹","连续发射     强回弹","单次发射     快速换弹"};
             for(int i=0;i<3;i++){
                 float xx=left+291*i;auto& g=device(i);
                 rect(xx,y+108,274,396,Slate);rect(xx,y+108,274,5,g.accent);
                 text(xx+22,y+159,27,g.name,g.accent,0);
-                float w=i==2?113:170;
-                rect(xx+138-w*.5f,y+235,w,27,Cloud);
-                rect(xx+138-w*.5f+12,y+260,22,34,Cloud);
-                rect(xx+138-w*.5f+16,y+226,36,9,g.accent);
-                rect(xx+138+w*.5f,y+243,22,11,g.accent);
-                if(i<2){rect(xx+133,y+249,26,37,Cloud);rect(xx+159,y+242,45,8,g.accent);}
+                auto stroke=[&](float a,float b,float c_,float d,float thick,uint32_t color=Cloud){
+                    line(xx+137+a,y+249+b,xx+137+c_,y+249+d,thick,color);
+                };
+                if(i<2){
+                    stroke(-99,-6,-46,-6,12);stroke(-105,-11,-105,15,9);
+                    stroke(-101,-4,-72,-4,20);stroke(-104,15,-70,-2,6);
+                    stroke(-71,-8,-59,-10,12);stroke(-48,-7,30,-7,25);
+                    stroke(-37,0,-46,31,14);stroke(-40,30,-51,27,5);
+                    stroke(-34,14,-13,14,3);stroke(-13,14,-13,4,3);
+                    stroke(-6,-1,-4,22,17);stroke(-4,22,i?7:-2,37,17);
+                    stroke(14,-8,65,-8,18,i?g.accent:Cloud);
+                    stroke(56,-9,100,-9,7);stroke(91,-9,109,-9,10);
+                    stroke(62,-8,64,-24,4);stroke(64,-24,71,-8,3);
+                    stroke(-40,-21,7,-21,4,g.accent);
+                    if(i==0){
+                       stroke(-38,-26,-17,-26,9);stroke(-35,-26,-33,-38,5);
+                       stroke(-20,-26,-22,-38,5);stroke(-33,-38,-22,-38,4);
+                    }else stroke(-39,-20,-39,-25,5);
+                    for(int p=0;p<5;p++)stroke(19+p*8,-8,22+p*8,-8,3,Slate);
+                    stroke(-26,-10,-1,-10,5,Slate);
+                }else{
+                    stroke(-60,-11,66,-11,18);stroke(-52,2,47,2,10);
+                    stroke(-38,0,-49,49,27);stroke(-61,50,-34,52,5);
+                    stroke(-27,23,6,23,4);stroke(6,23,15,3,5);
+                    stroke(-54,-22,-46,-22,6);stroke(52,-23,58,-23,6);
+                    for(int p=0;p<5;p++)stroke(-50+p*5,-4,-48+p*5,-18,2,Slate);
+                    stroke(7,-12,62,-12,3,g.accent);
+                    stroke(-44,17,-49,41,7,g.accent);
+                }
                 text(xx+137,y+345,19,desc[i]);text(xx+137,y+390,19,num(g.cells)+" 发",Mist);
                 tile(xx+11,y+430,252,62,cfg.gear==i?"使用中":"选用",GearAt+i,cfg.gear==i?1:2);
             }
@@ -383,7 +425,15 @@ struct UI:Course {
     }
     void compose(){
         draw.clear();taps.clear();
-        if(screen==Live)live();else if(screen==Edit)editor();else menu();
+        if(screen==Inspect){
+            rect(34,26,318,69,Ink,.91f);rect(34,26,5,69,Mint);
+            text(57,60,22,"角色展示    /    07",Cloud,0);
+            tile(width-175,26,141,60,"返回训练",ShowReturn,1,21);
+            tile(34,height-103,190,66,inspectionZoom?"查看全身":"查看细节",ShowZoom,0,21);
+            tile(width-269,height-103,235,66,gun().name+std::string("    >"),ShowNext,0,20);
+            rect(34,height-162,262,43,Ink,.8f);
+            text(165,height-140,17,"拖动屏幕   360° 查看角色",Cloud);
+        }else if(screen==Live)live();else if(screen==Edit)editor();else menu();
     }
 };
 } // namespace Loft

@@ -1,0 +1,287 @@
+#pragma once
+// Original clothed range operator. Profile rings define contiguous curved
+// surfaces, with fabric gathers displaced along the local bone. No mesh downloads.
+#include <array>
+#include <initializer_list>
+namespace Loft {
+struct OperatorBody {
+    Scene& m;
+    const Course& c;
+    const bool inspection;
+    Axes yaw;
+    V origin;
+    float crouch,gait,travel,air;
+    static constexpr uint32_t shirt=Fabric|0x364655,shirtFold=Fabric|0x22313d,
+        pants=Fabric|0x343f49,kneePad=Rubber|0x343937,boot=Leather|0x332b23,
+        web=Fabric|0x696751,trim=Fabric|0x8e886d,bag=Fabric|0x525542,
+        edge=Fabric|0x313629,carbon=Rubber|0x151c21,rubber=Rubber|0x272b29,
+        helmet=Fabric|0x666651,metal=Steel|0x454a4b,band=Leather|0x5d4733;
+    OperatorBody(Scene& out,const Course& game):m(out),c(game),inspection(c.screen==Inspect),
+        yaw(Axes::rotation(c.bodyYaw())),origin(c.base()),crouch(inspection?0:c.crouch),
+        gait(c.walk),travel(inspection?0:c.speed),air(inspection?0:cap(c.lift/39.f,0,1)){}
+    V toLocal(V w)const{V p=w-origin;return {yaw.f.dot(p),yaw.r.dot(p),yaw.u.dot(p)};}
+    static float len(V p){return std::sqrt(p.dot(p));}
+    static V unit(V p){return Scene::unitV(p);}
+    static V bend(V a,V b,V pole,float reach){
+        V d=b-a,u=unit(d),v=unit(pole-u*pole.dot(u));
+        return (a+b)*.5f+v*std::sqrt(std::max(.01f,reach*reach-d.dot(d)*.25f));
+    }
+    struct Ring{float z,x,y,dx=0,dy=0;};
+    void skin(V base,Axes frame,uint32_t tint,std::initializer_list<Ring> rings,
+              float square=1,float cloth=0,int seg=16){
+        std::array<V,32> around[20];
+        std::array<SurfaceVertex,32> prev{},now{};
+        int count=0;
+        const V world=m.root+m.frame.apply(base);const Axes orient=m.frame.local(frame);
+        for(auto p:rings){
+            for(int i=0;i<seg;i++){
+                float a=i*Tau/seg,x=std::cos(a),y=std::sin(a);
+                float warp=cloth*(.035f*std::sin(a*5+p.z*.27f)+.029f*std::cos(3*a-p.z*.32f));
+                if(square!=1){x=std::copysign(std::pow(std::abs(x),square),x);y=std::copysign(std::pow(std::abs(y),square),y);}
+                float dz=cloth*(std::sin(a*2+p.z*.17f)*.63f+std::cos(a*3-p.z*.2f)*.57f);
+                around[count][i]=world+orient.apply({p.dx+p.x*x*(1+warp),p.dy+p.y*y*(1+warp),p.z+dz});
+            }
+            ++count;
+        }
+        for(int j=0;j<count;j++){
+            for(int i=0;i<seg;i++){
+                V cross=around[j][(i+1)%seg]-around[j][(i+seg-1)%seg];
+                V delta=around[std::min(count-1,j+1)][i]-around[std::max(0,j-1)][i];
+                V n=unit(cross.cross(delta));
+                now[i]={around[j][i],n,tint};
+            }
+            if(j)for(int i=0;i<seg;i++){
+                int k=(i+1)%seg;
+                m.triangles.insert(m.triangles.end(),{prev[i],prev[k],now[k],prev[i],now[k],now[i]});
+            }
+            std::swap(prev,now);
+        }
+    }
+    static Axes aligned(V d){
+        V up=unit(d),side=unit(up.cross(std::abs(up.x)>.96f?V{0,1,0}:V{1,0,0}));
+        return {side.cross(up),side,up};
+    }
+    void cloth(V from,V to,float width,float depth,uint32_t col,float fullness,float fold=1){
+        float l=len(to-from),a=width,b=depth;Axes r=aligned(to-from);
+        skin(from,r,col,{{-1,.1f,.1f},{0,.72f*a,.8f*b},{2,a,b},{l*.14f,a*1.08f,b*1.08f},
+            {l*.19f,a*.94f,b*.95f},{l*.235f,a*1.04f,b*1.07f},
+            {l*.32f,a,b},{l*.54f,a*fullness,b*fullness},{l*.69f,a*fullness*.97f,b*fullness*.94f},
+            {l*.74f,a*fullness*1.04f,b*fullness*1.02f},{l*.8f,a*fullness*.88f,b*fullness*.9f},
+            {l*.90f,a*fullness*.96f,b*fullness*.96f},{l,a*fullness*.73f,b*fullness*.71f},{l+1,.1f,.1f}},.89f,fold);
+    }
+    void pad(V p,float w,float d,float h,uint32_t tint,Axes r={}){
+        float a=w*.5f,b=d*.5f,l=h*.5f;
+        skin(p,r,tint,{{-l,.1f,.1f},{-l*.96f,.81f*a,.81f*b},{-l*.8f,a,b},
+           {l*.75f,a,b},{l*.94f,.87f*a,.87f*b},{l,.1f,.1f}},.37f,0,12);
+    }
+    void legs(float s,V hip,V direction){
+        float stage=std::sin(gait*1.43f+s*Tau*.25f);
+        float stride=stage*travel*(1-air);
+        float up=std::max(0.f,std::cos(gait*1.43f+s*Tau*.25f))*travel*(1-air);
+        V ankle={s*-5.8f+4*crouch+air*(s>0?-21.f:12.f),s*(14.f+6*crouch),10+up*12+air*(s>0?15:5)};
+        ankle=ankle+direction*(stride*26);
+        V knee=bend(hip,ankle,{1,.25f*s,.08f},44.f);
+        Axes bootDir=Axes::rotation(s*.15f,-up*.34f);
+        skin(ankle,bootDir,carbon,{{-9.9f,.01f,.02f,6},{-9.85f,14.7f,6.04f,6},
+             {-7.4f,14.9f,6.35f,6},{-6.8f,14.4f,6.3f,6},{-6.1f,.1f,.1f,6}},.57f);
+        skin(ankle,bootDir,boot,{{-7.1f,14.7f,6.36f,6},{-4,14.5f,6.62f,5.8f},{-1,13.7f,6.14f,5.7f},
+             {1,10,5.7f,2.6f},{4.1f,7.18f,5.5f,.4f},{8.3f,7,5.67f,0},{11,6.8f,5.97f,0}},.74f,.14f);
+        for(int j=0;j<5;j++)m.rod(ankle+bootDir.apply({13.f-1.72f*j,-4,-.63f+j*1.59f}),
+            ankle+bootDir.apply({13.f-1.72f*j,4,-.63f+j*1.59f}),.79f,carbon);
+        cloth(ankle+V{0,0,7},knee,7.1f,6.11f,pants,1.29f);
+        cloth(knee-V{0,0,2},hip+V{0,0,4},9.04f,8.02f,pants,1.26f);
+        V upper=unit(hip-knee),lower=unit(knee-ankle);
+        V front=unit((lower+upper).cross({0,-1,0}));
+        Axes kneeDir=aligned(upper+lower);
+        m.rod(knee-upper*1.f,knee+upper*2,18,kneePad);
+        for(int i=0;i<2;i++){
+            V where=knee+(i?upper*10.f:lower*-9.f);
+            m.tube(where,i?20.51f:17.66f,3.5f,edge,aligned(i?upper:lower));
+        }
+        pad(knee+front*7,6,13,18,kneePad,kneeDir);
+        pad(knee+front*9.62f,2.7f,10.7f,13.24f,metal,kneeDir);
+        for(int j=-1;j<=1;j++)m.rod(knee+front*11+kneeDir.apply({0,-3,j*3.1f}),
+              knee+front*11+kneeDir.apply({0,3,j*3.1f}),.72f,rubber);
+        V pouch=knee+(hip-knee)*.54f+V{0,s*9.8f,0};
+        pad(pouch,14.5f,5.4f,16,shirtFold,aligned(upper));
+        pad(pouch+V{0,s*1.4f,4.5f},15.3f,5,6,shirt,aligned(upper));
+        m.tube(pouch+V{0,4*s,3},1.23f,.71f,metal,Axes::rotation(0,0,Tau/4));
+    }
+    void arms(float s,V shoulder,V wrist){
+        V elbow=bend(shoulder,wrist,{-.27f,s*.69f,-1.16f},30.5f);
+        cloth(shoulder,elbow,9.69f,8.8f,shirt,.82f);
+        m.oval(shoulder,{19.86f,18.96f,19.33f},shirt);
+        m.oval(elbow,{16.4f,15.6f,17.1f},shirtFold);
+        cloth(elbow,wrist,8.34f,7.64f,shirt,.74f);
+        V d=unit(wrist-elbow);
+        m.rod(wrist-d*2,wrist+d*3,11.05f,carbon);
+        m.rod(wrist-d*4,wrist-d*1.42f,12.89f,web);
+        V arm=unit(elbow-shoulder);
+        V panel=shoulder+arm*10+V{0,s*7.42f,0};
+        Axes orient=aligned(arm*-1.f);
+        pad(panel,12,5.12f,13.3f,shirtFold,orient);
+        pad(panel+orient.r*(s*2.66f),9.3f,1.2f,7.56f,carbon,orient);
+        for(int i=-1;i<=1;i++)
+            m.bar(panel+orient.apply({-3,3.29f*s,i*1.68f}),panel+orient.apply({3,3.29f*s,i*1.68f}),
+                .6f,.79f,i?0xf4aa46:0xffd184);
+        V cuff=wrist-d*4;
+        if(s<0){
+            m.rod(cuff-d*2,cuff+d*2,13.1f,rubber);
+            m.tube(cuff+V{0,-7.12f,0},5.42f,1.31f,metal,Axes::rotation(.03f,.0f,Tau/4));
+            m.tube(cuff+V{0,-8.18f,0},4.67f,.61f,0x08212a,Axes::rotation(.03f,.0f,Tau/4));
+        }
+    }
+    void armor(V spine){
+        // Ballistic vest, stitched webbing and a radio handset.
+        V p=spine;
+        skin(p,{},bag,{{-23,9,13},{-21,14,17},{-11,14.6f,18.3f},{3,15.3f,20},
+             {12,14.43f,18},{18,11.4f,12},{19,8.55f,10}},.72f,.23f,24);
+        for(float s:{-1.f,1.f}){
+            V back=p+V{-10.4f,s*12.66f,11};
+            m.bar(back,p+V{-5.3f,s*14.6f,20},6.71f,3,trim);
+            m.bar(p+V{-6.9f,s*14.6f,19.3f},p+V{6,s*14,19.8f},6.8f,3.5f,web);
+            m.bar(p+V{5,s*14,20},p+V{13.9f,s*11.8f,6},6.84f,3.41f,web);
+            pad(back,6.8f,7.11f,6.12f,edge);
+            m.bar(p+V{-12.2f,s*13.7f,15.4f},p+V{-12.7f,s*13.82f,11.8f},5.1f,2.1f,carbon);
+            for(int i=0;i<3;i++){
+                auto q=p+V{0,s*18.82f,-4.6f*i-1.1f};
+                pad(q,19.3f,3.5f,3,web);
+                m.rod(q+V{-8,1.62f*s,-.9f},q+V{8,1.62f*s,-.9f},.3f,trim);
+            }
+        }
+        // Front vest and utility pouches with rounded flaps.
+        pad(p+V{13.7f,0,1},5.3f,28,28,web);
+        for(int i=-1;i<=1;i++){
+            V pocket=p+V{16.f-std::abs(i)*.45f,10.f*i,-8.5f};
+            pad(pocket,7.34f,9.75f,17.8f,edge);
+            pad(pocket+V{1.86f,0,0},5.67f,9.23f,16.4f,web);
+            pad(pocket+V{2.7f,0,5},6.4f,9.3f,6,bag);
+            m.bar(pocket+V{6,0,6},pocket+V{6,0,-2},2,.62f,trim);
+            m.tube(pocket+V{6.51f,0,-1.2f},1.34f,.37f,rubber,Axes::rotation(0,Tau/4));
+        }
+        pad(p+V{16,0,8.54f},1.2f,20,7,edge);
+        m.bar(p+V{17,-7,9},p+V{17,7,9},.71f,1.03f,0xdfb265);
+        // Back plate with low-profile pack and retention straps.
+        V panel=p+V{-14.25f,0,-1.4f};
+        pad(panel,6,30.4f,33,edge);
+        pad(panel+V{-1.2f,0,0},6.84f,29.7f,32.1f,web);
+        pad(panel+V{-2.31f,0,-3},8.61f,27.4f,25.4f,bag);
+        for(int j=0;j<4;j++){
+            float z=-12.65f+j*4.47f;
+            V strip=panel+V{-6.3f,0,z};
+            pad(strip,2.09f,26.86f,2.93f,web);
+            for(int i=-2;i<=2;i++){
+                m.rod(strip+V{-1.02f,i*4.73f,-1.21f},strip+V{-1.02f,i*4.73f,1.24f},.29f,edge);
+                m.rod(strip+V{-1.1f,i*4.73f-.24f,-1},strip+V{-1.1f,i*4.73f-.24f,1},.16f,trim);
+            }
+        }
+        for(float s:{-1.f,1.f}){
+            V strap=panel+V{-7.22f,s*9,0};
+            pad(strap,2.04f,3.3f,30,edge);
+            pad(strap+V{-.66f,0,4.8f},2.3f,4.21f,5.93f,carbon);
+            pad(strap+V{-1.6f,0,4.7f},.92f,2.74f,3.63f,metal);
+            pad(strap+V{-.9f,0,-8},1.33f,3.31f,8,web);
+        }
+        V patch=panel+V{-5.42f,0,10.4f};
+        pad(patch,2.31f,14.43f,8.5f,carbon);
+        m.digit(patch+V{-1.27f,-2.62f,0},5.93f,0,0xd7d4b4,false);
+        m.digit(patch+V{-1.27f,2.62f,0},5.93f,7,0xffbb54,false);
+        V radio=p+V{-8,18.34f,4};
+        pad(radio,10.3f,6.4f,16.64f,rubber);
+        V cord=radio+V{2,1,8};
+        for(int i=1;i<=14;i++){
+            float t=i/14.f;
+            V q=radio+V{2.f+10.f*t-3.8f*std::sin(Tau*t*.5f),1-6*t+2.5f*std::sin(Tau*t*.5f),8+20*t+7*std::sin(Tau*t*.5f)};
+            m.rod(cord,q,1.38f,carbon);cord=q;
+        }
+        m.tube(radio+V{-3,0,15.44f},1.28f,17,carbon);
+        m.tube(radio+V{1.29f,0,9.63f},2.55f,3.43f,metal);
+        for(int i=0;i<6;i++)m.rod(radio+V{-3,3.18f,-3.f+i*1.4f},radio+V{3,3.18f,-3.f+i*1.4f},.67f,carbon);
+    }
+    void head(V neck){
+        m.tube(neck+V{0,0,-2},17,16,shirtFold);
+        skin(neck,{},edge,{{-6,9,10},{-5,12,12},{-2.8f,11.55f,11.7f},{-1,12.7f,12},
+            {1,11.4f,10.4f},{3,10.02f,10}},1,.88f);
+        V save=m.root; Axes old=m.frame;
+        m.root=m.root+m.frame.apply(neck+V{1,0,.7f});
+        m.frame=m.frame.local(Axes::rotation(-.08f,c.bodyPitch()*.37f,.018f));
+        // Fitted hood, wrap-around amber visor and ear protection.
+        skin({}, {},shirtFold,{{-.8f,1,1},{0,6.3f,6,2.35f},{2,9.51f,7.44f,1.4f},{7,10.5f,8.51f,1.04f},
+          {10,11.73f,9.42f,.07f},{14,11.5f,9.47f,0},{18,10.87f,9.35f},{22,7,6},{23.5f,.4f,.4f}},.93f,.11f,24);
+        pad({8.64f,0,7.7f},8.26f,12.7f,10.2f,rubber,Axes::rotation(0,.21f));
+        for(float s:{-1.f,1.f}){
+            for(int g=0;g<4;g++)m.rod({12.55f,s*1.31f,4.49f+g*1.24f},{12.12f,s*4.71f,5+g*1.24f},.57f,carbon);
+            m.rod({9.33f,s*4.8f,2.4f},{-2,s*9.34f,12},1.76f,band);
+            m.oval({-1.1f,s*10.62f,11.31f},{10.33f,6.67f,13.7f},carbon);
+            m.oval({-1.01f,s*12.48f,11.35f},{9.61f,5.69f,12.52f},web);
+            pad({-1.46f,s*14.67f,11.49f},6.77f,2,8.65f,bag);
+            for(float x:{-4.f,2.f}){
+                m.rod({x,s*14.68f,12},{x,s*11.36f,21},.8f,metal);
+                m.rod({x,s*14.68f,12},{x+1,s*14.68f,10},.88f,carbon);
+            }
+        }
+        skin({0,0,0},{},carbon,{{9.68f,11.65f,10.11f,1.3f},{10.37f,12.17f,10.9f,1.57f},
+           {14.79f,12.2f,10.91f,1.27f},{16.17f,11.86f,10.68f,1.14f}},.78f,0,28);
+        skin({0,0,0},{},Visor|0xa86818,{{10.62f,9.48f,9.99f,4.28f},{11.25f,9.71f,10.49f,4.57f},
+           {14.1f,9.77f,10.46f,4.64f},{15.08f,9.71f,10.2f,4.36f}},.88f,0,32);
+        pad({13.65f,0,10.61f},2,3.41f,2.1f,carbon);
+        m.rod({0,14,9},{7,13.6f,4.56f},.56f,carbon);m.rod({7,13.6f,4.56f},{14,6,5.7f},.56f,carbon);
+        m.oval({14,6,5.7f},{3,5,2.71f},carbon);
+        // Overlapping helmet cover and rolled lip.
+        skin({-1,0,0},{},helmet,{{14.1f,12.9f,11.48f},{15.1f,14.26f,12.6f},{19.8f,13.59f,12.15f,-.34f},
+           {23,12.74f,11.58f,-.72f},{25,10.99f,10.3f,-.86f},{27,8.57f,8.68f,-1},
+           {28.46f,5.44f,5.83f,-1.23f},{28.94f,2,2.1f,-1.29f},{29,.05f,.05f,-1.26f}},.88f,.124f,28);
+        skin({-1,0,0},{},carbon,{{14.08f,13.7f,12.3f},{14.43f,14.45f,12.76f},
+               {15.53f,14.54f,12.85f},{15.76f,14.3f,12.65f}},.89f,0,28);
+        for(float s:{-1.f,1.f}){
+            pad({-2,s*12.19f,18.03f},14,1.7f,3.57f,carbon,Axes::rotation(-.055f*s,.053f));
+            for(int i=0;i<8;i++)m.rod({-7.f+i*1.45f,s*13.23f,17.28f},{-7.f+i*1.45f,s*13.23f,19.12f},.8f,metal);
+            m.rod({-14.45f,s*3.24f,18.7f},{-11,s*4.f,24},1.14f,bag);
+            m.rod({-11,s*4.f,24},{-5.5f,s*4.84f,28.2f},1.2f,bag);
+            m.rod({-5.5f,s*4.84f,28.2f},{3,s*4.72f,28.14f},1.21f,bag);
+            m.rod({3,s*4.72f,28.14f},{9.92f,s*4.78f,23.5f},1.22f,bag);
+        }
+        pad({-14.6f,0,18.7f},3.18f,10.9f,6.8f,rubber);
+        pad({-16.3f,0,18.9f},.61f,4.38f,1.36f,0xf0a448);
+        pad({12.77f,0,19.81f},3.93f,7.17f,7.1f,metal,Axes::rotation(0,.21f));
+        pad({14.1f,0,19.87f},2.31f,4.23f,4.6f,carbon);
+        for(float s:{-1.f,1.f}){
+            m.rod({-6.2f,s*7.33f,10.2f},{-3.4f,s*8.72f,2.17f},.98f,band);
+            m.rod({-3.4f,s*8.72f,2.17f},{7.2f,s*6.5f,1.82f},.79f,edge);
+        }
+        m.root=save;m.frame=old;
+    }
+    void build(){
+        m.root=origin;m.frame=yaw;
+        V shoulders=toLocal(c.chest());
+        V hip={-6-10*crouch,0,91.f-crouch*45.f+std::sin(gait*2.86f)*travel*1.64f};
+        V direction=inspection?V{}:unit({yaw.f.dot(c.velocity),yaw.r.dot(c.velocity),0});
+        skin(hip,{},pants,{{-13,3,6},{-10,11,17},{-6,13.62f,19.78f},{2,14,19},
+           {7,13.85f,17.81f},{10,11,15}},.79f,.41f);
+        cloth(hip,shoulders,10.75f,15.2f,shirt,1.16f,.54f);
+        V mid=shoulders+V{-1.3f,0,-14};
+        armor(mid);
+        skin(hip,{},edge,{{5,14.5f,18.59f},{5.25f,15.8f,19.54f},
+             {11.37f,15.96f,19.52f},{12,15,18.8f}},.78f);
+        for(int i=-3;i<=3;i++){
+            float a=i*.44f;
+            V pouch=hip+V{-16.49f*std::cos(a),19.94f*std::sin(a),6.32f};
+            Axes r=Axes::rotation(-a);
+            pad(pouch,6.94f,8.7f,10.81f,i%2?bag:web,r);
+            pad(pouch+r.apply({-2.6f,0,2.7f}),2.82f,8.93f,4.41f,i%2?web:bag,r);
+            m.tube(pouch+r.apply({-4,0,2.5f}),1.12f,.47f,metal,r.local(Axes::rotation(0,Tau/4)));
+        }
+        head(shoulders+V{5.65f,-.5f,6.65f});
+        auto v=c.pose();
+        for(float s:{-1.f,1.f}){
+            legs(s,hip+V{0,s*10.24f,0},direction);
+            V handle=s>0?V{-.72f,1.62f,-5.6f}:c.cfg.gear==2?V{-1.1f,-3.21f,-5.68f}:V{15.74f,-4.25f,-6.29f};
+            V wrist=toLocal(v.root+v.frame.apply(handle));
+            m.oval(wrist,{11.16f,10,10.32f},Leather|0x463d30);
+            arms(s,shoulders+V{-2.46f*s,s*20.6f,-1.1f},wrist);
+        }
+        m.root={};m.frame={};
+    }
+};
+inline void Scene::operatorMesh(const Course& c) {OperatorBody(*this,c).build();}
+} // namespace Loft

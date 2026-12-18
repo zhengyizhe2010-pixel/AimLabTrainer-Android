@@ -1,4 +1,4 @@
-package com.aimlab.trainer.courtyardfx;
+package com.aimlab.trainer.vista;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -29,7 +29,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     static { System.loadLibrary("loft"); }
     private static native long create(byte[] profile);
     private static native void dispose(long handle);
-    private static native boolean initGL(long handle, ByteBuffer pixels, int[] codepoints, float[] advances);
+    private static native boolean initGL(long handle, ByteBuffer pixels, int[] codepoints, float[] advances,android.content.res.AssetManager assets);
     private static native void resizeGL(long handle, int w, int h);
     private static native void input(long handle, int id, int event, float u, float v);
     private static native int drawFrame(long handle, float delta);
@@ -166,7 +166,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         }
         ByteBuffer buffer = ByteBuffer.allocateDirect(atlas.getByteCount());
         atlas.copyPixelsToBuffer(buffer); buffer.rewind(); atlas.recycle();
-        ready = initGL(game,buffer,codes,advances);
+        ready = initGL(game,buffer,codes,advances,getAssets());
         if (!ready) runOnUiThread(() -> {
             if (!isFinishing() && !isDestroyed())
                 new AlertDialog.Builder(this).setTitle("图形初始化失败").setMessage("本机未能启动 OpenGL ES 3.0。")

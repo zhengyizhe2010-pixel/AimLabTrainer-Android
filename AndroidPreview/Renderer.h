@@ -18,6 +18,30 @@ struct Batch {
         auto quad=[&](V p,V q,V r,V t,V n){
             vert(p,n);vert(q,n);vert(r,n);vert(p,n);vert(r,n);vert(t,n);
         };
+        if((s.tint>>24)==8){
+            // Crossed sprays of photographed leaves on the surface of each crown.
+            uint32_t seed=uint32_t(1531+int(std::abs(s.p.y)*317+std::abs(s.p.x)*1127));
+            auto rnd=[&](){seed=seed*1664525u+1013904223u;return float(seed>>8)/16777216.f;};
+            bool large=s.size.x>130;
+            int total=large?25:(s.size.x<28?8:16);
+            for(int j=0;j<total;j++){
+                float angle=j*2.399963f+rnd()*.37f;
+                float z=(j+.5f)*2.f/total-1.f,r=std::sqrt(1-z*z);
+                V dir{r*std::cos(angle),r*std::sin(angle),z};
+                V n=s.basis.apply(dir);
+                V center=s.p+(a*dir.x+b*dir.y+c*dir.z)*(.51f+.43f*rnd());
+                float size=(.46f+.38f*rnd())*std::min(s.size.x,s.size.z)*(large?.94f:1.12f);
+                V axis=Scene::unitV(n+V{.16f-rnd()*.32f,.14f-rnd()*.28f,.68f})*(size*.51f);
+                V side=Scene::unitV(axis.cross({rnd()-.5f,rnd()-.5f,rnd()-.52f}))*(size*.36f);
+                float light=(.87f+.48f*color.y+.49f*rnd())*(.85f+.22f*n.z);
+                auto leaf=[&](float x,float y){
+                    vertices.push_back({center+axis*y+side*x,Scene::unitV(n+V{0,0,.62f}),
+                        {.237f+.229f*x,.497f+.493f*y,light},8.f});
+                };
+                leaf(-1,-1);leaf(1,-1);leaf(1,1);leaf(-1,-1);leaf(1,1);leaf(-1,1);
+            }
+            return;
+        }
         if(s.oval){
             const int seg=(s.tint>>24)==8?8:14;
             const int rows=seg/2;
@@ -55,6 +79,7 @@ struct Batch {
     void upload(const Scene& scene,bool fixed=false){
         vertices.clear();
         for(auto& s:scene.solids)expand(s);
+        for(auto& v:scene.triangles)vertices.push_back({v.p,v.n,rgb(v.tint&0xffffffu),float(v.tint>>24)});
         stream(fixed);
     }
     void stream(bool fixed){
@@ -106,7 +131,9 @@ in vec3 P,N,C,shadowPosition;
 flat in int material;
 uniform vec3 eye,forward;
 uniform int kind,quality,shadowPass;
-uniform vec3 muzzle,flash;
+uniform vec3 muzzle,flash,body,basis;
+uniform int externalView;
+uniform highp sampler2DArray surfaces;
 uniform highp sampler2D sunDepth;
 out vec4 frag;
 float hash(vec2 p){
@@ -137,21 +164,21 @@ float shadow(float ndl){
  return mix(mix(v0,v1,blend.x),mix(v2,v3,blend.x),blend.y);
 }
 vec3 atmosphere(vec3 dir){
- float y=max(.001,dir.z);
- vec3 sun=normalize(vec3(-.79,-.91,1.26));
- float highlight=pow(max(dot(dir,sun),0.),18.);
- vec3 result=mix(vec3(.91,.90,.819),vec3(.197,.452,.709),pow(smoothstep(-.04,.82,y),.54));
- float c=fbm(dir.xy/(y+.103)*1.04+vec2(.211,.319));
- float cloud=smoothstep(.51,.74,c)*.865*smoothstep(0.,.3,y);
- result=mix(result,vec3(1.,.979,.951)*(.93+.07*c),cloud);
- return result+vec3(.49,.40,.32)*highlight;
+ vec2 coord=vec2(.32+atan(dir.y,dir.x)*.159155,.5-asin(clamp(dir.z,-1.,1.))*.31831);
+ vec3 c=textureLod(surfaces,vec3(coord,20.),0.).rgb;
+ return c*vec3(.95,.99,1.06)+.036;
 }
 void main(){
  vec3 n=normalize(N), V=normalize(eye-P);
  vec2 uv=abs(n.z)>.71?P.xy:(abs(n.y)>.71?P.xz:P.yz);
  if(material==8){
-   vec2 t=uv+vec2(P.z*.56,P.x*.39);
-   if(noise(t*.137)+.58*noise(t*.036)<.441)discard;
+   vec4 foliage=texture(surfaces,vec3(C.xy,21.));
+   if(foliage.a<.384)discard;
+   if(shadowPass==1){frag=vec4(1.);return;}
+   float l=dot(n,normalize(vec3(-.79,-.91,1.26)))*.5+.5;
+   vec3 albedo=foliage.rgb/max(.46,foliage.a);
+   vec3 lit=albedo*vec3(1.31,.98,.87)*C.z*(.48+.8*l*shadow(l));
+   frag=vec4(mix(lit+vec3(.017,.032,.028),vec3(.75,.87,1.),smoothstep(790.,4400.,length(P-eye))*.57),1.);return;
  }
  if(shadowPass==1){frag=vec4(1.);return;}
  if(material==14){frag=vec4(atmosphere(-V),1.);return;}
@@ -235,12 +262,110 @@ void main(){
     if(material==16)shade*=.93+.07*sin(uv.y*28.)*sin(uv.x*31.);
     spec=material==17?.09:.04;
  }else shade=.955+.056*grain2;
+ vec3 local=P;
+ vec3 frameN=n;
+ if(hand){
+    vec3 along=normalize(basis), across=vec3(-along.y,along.x,0);
+    vec3 pos=P-body;
+    local=vec3(dot(pos,along),dot(pos,across),pos.z);
+    frameN=vec3(dot(n,along),dot(n,across),n.z);
+ }
+ vec3 A,B;
+ if(abs(frameN.z)>.694){A=vec3(1,0,0);B=vec3(0,1,0);}
+ else if(abs(frameN.y)>.7){A=vec3(1,0,0);B=vec3(0,0,1);}
+ else{A=vec3(0,1,0);B=vec3(0,0,1);}
+ vec2 atlasUV=vec2(dot(local,A),-dot(local,B));
+ int layer=-1;
+ float tile=200.,relief=.72,gloss=.0;
+ if(material==2){layer=0;tile=322.;relief=1.23;}
+ else if(material==3){layer=2;tile=259.;relief=.48;}
+ else if(material==4){
+    layer=4;tile=251.;relief=.81;
+    if(abs(n.x)>abs(n.y)){A=vec3(0,1,0);B=vec3(-sign(n.x),0,0);}
+    else{A=vec3(1,0,0);B=vec3(0,-sign(n.y),0);}
+    atlasUV=vec2(dot(P,A),-dot(P,B)*1.164);
+ }
+ else if(material==5){layer=6;tile=393.;relief=.77;}
+ else if(material==7||material==13||material==19){layer=8;tile=hand?48.:117.;relief=.46;}
+ else if(material==12||material==15||material==20){layer=10;tile=hand?39.:139.;relief=.23;}
+ else if(material==16){layer=12;tile=19.;relief=.30;}
+ else if(material==17){layer=14;tile=27.;relief=.43;}
+ else if(material==9||material==8){layer=16;tile=material==9?255.:151.;relief=1.;}
+ else if(material==10){layer=18;tile=193.;relief=.81;}
+ if(layer>=0){
+    vec2 at=atlasUV/tile;
+    vec4 albedo=texture(surfaces,vec3(at,float(layer)));
+    vec4 detail=texture(surfaces,vec3(at,float(layer+1)));
+    vec3 mapN=detail.xyz*2.-1.;
+    if(hand){
+       A=vec3(A.x*basis.x-A.y*basis.y,A.x*basis.y+A.y*basis.x,A.z);
+       B=vec3(B.x*basis.x-B.y*basis.y,B.x*basis.y+B.y*basis.x,B.z);
+    }
+    if(quality>0){
+       vec3 bump=mapN.x*A+mapN.y*B;
+       n=normalize(n+(bump-dot(n,bump)*n)*relief);
+       nl=clamp(dot(n,L),0.,1.);
+    }
+    float lum=dot(albedo.xyz,vec3(.34,.48,.18));
+    float occ=mix(.34,1.,albedo.a);
+    gloss=1.-detail.a;
+    if(layer==0){
+       base=albedo.rgb*vec3(.87,.85,.83)*mix(vec3(1.),C*vec3(1.53,2.,2.63),.32);
+       base=mix(base,vec3(.325,.252,.2),.058);
+       shade=occ*(.818+.168*grain3+.074*(grain2-.5))*(.76+.24*smoothstep(4.,113.,P.z));
+    }else if(layer==2){
+       base=C*(.77+.23*lum/.722);
+       shade=occ*(.947+.11*(grain3-.5));
+       shade*=.84+.16*smoothstep(309.,419.,P.z);
+       shade*=.79+.21*(1.-smoothstep(499.,607.,P.z));
+    }else if(layer==4){base=albedo.rgb*vec3(1.15,1.067,.995);shade=occ*.951;}
+    else if(layer==6){
+       base=albedo.rgb*vec3(1.175,1.244,1.325);
+       shade=occ*(.847+.223*noise(P.xy*.0063)+.089*grain3);
+       shade*=.74+.26*smoothstep(0.,180.,min(910.-abs(P.y),1490.-P.x));
+    }else if(layer==8){
+       base=C*(.47+.53*lum/.208);
+       if(hand)base=mix(base,albedo.rgb*vec3(1.97,1.67,1.41),.36);
+       shade=occ*.97;spec=hand?.24:.055;
+    }else if(layer==10){
+       float polish=clamp(lum/.28,.54,1.8);
+       base=C*(.71+.29*polish);
+       spec=material==15?.115:material==20?.4:.49;
+       shade=occ*(.935+.14*grain);
+    }else if(layer==12){
+       base=C*(.27+.73*lum/.667);shade=occ*(.86+.18*grain+.054*grain2);
+       if(hand&&externalView==1){
+           float dyePatch=fbm(floor((local.xy+local.z*vec2(.37,1.))*.96)*.081);
+           float mask=smoothstep(.42,.46,dyePatch)+smoothstep(.58,.605,dyePatch);
+           base*=.848+.164*mask;
+           if(C.b>C.r)base+=.048*vec3(.63,.75,.9)*step(.69,dyePatch);
+       }
+       spec=.084;
+    }else if(layer==14){base=C*(.52+.48*lum/.206);spec=.185;shade=occ;}
+    else if(layer==16){
+       base=C*(.52+.56*lum/.552);
+       if(material==8){
+         shade=(.55+.56*noise(P.xy*.07+P.z*.03)+.085*grain)*occ;
+         nl=.17+.78*max(dot(n,L),0.);
+       }
+    }else{base=C*(.65+.35*lum/.54);shade=occ*(.89+.12*grain3);}
+ }
  float up=clamp(.55+.45*n.z,0.,1.);
  vec3 skyLight=mix(vec3(.373,.359,.362),vec3(.807,.872,.935),up);
  vec3 sunlight=vec3(.67,.592,.488)*nl*vis;
  float ao=1.;
  if(!hand){
     if(P.z<6.){
+       if(externalView==1){
+          vec2 bodyUV=P.xy-body.xy;
+          vec2 shadowDir=vec2(.651,.759);
+          float along=clamp(dot(bodyUV,shadowDir),0.,143.);
+          vec2 delta=bodyUV-shadowDir*along;
+          float dist=length(delta);
+          float foot=1.-smoothstep(9.,51.,length(bodyUV));
+          float castShade=1.-smoothstep(15.,28.,dist);
+          ao*=1.-.48*foot-.29*castShade;
+       }
        for(int i=0;i<5;i++){
           vec2 centre=vec2(930.+float((i+1)%3)*162.,float(i-2)*289.);
           vec2 d=(P.xy-centre)*vec2(.013,.014);
@@ -250,7 +375,7 @@ void main(){
     if(P.x>1130.&&P.x<1690.&&P.y< -510.&&P.y> -1108.&&P.z<278.)ao*=.89-.44*smoothstep(1130.,1520.,P.x);
     if(P.z>5.&&P.z<49.&&material!=8)ao*=.73+.27*smoothstep(0.,46.,P.z);
  }else{
-    skyLight=vec3(.65,.70,.77)*(.70+.37*up);
+    skyLight=vec3(.69,.74,.792)*(.72+.34*up);
     sunlight*=.81;
  }
  vec3 color=base*shade*(skyLight*ao+sunlight);
@@ -260,7 +385,30 @@ void main(){
  if(material==20){
     color+=vec3(1.,.74,.27)*(.175*rim+.73*pow(max(dot(n,H),0.),15.)+.218*max(n.z,0.));
  }
- if(material==6)color=base*(.84+.18*vis);
+ if(material==6){
+    vec3 ray=reflect(-V,n);
+    vec3 mirror=atmosphere(ray);
+    color=mix(base*(.6+.31*vis),mirror*vec3(.81,.91,.97),.25+.25*rim);
+ }
+ if(hand){
+    if(material==12||material==20){
+        vec3 d=reflect(-V,n);
+        color+=atmosphere(d)*(.028+.147*gloss+.06*max(n.z,0.))*(.42+rim);
+    }
+    if(material==21){
+       vec3 ray=reflect(-V,n);
+       vec3 reflected=atmosphere(ray);
+       color=vec3(.165,.075,.031)+reflected*vec3(.89,.56,.231)*(.255+.80*smoothstep(-.18,.36,ray.z));
+       color+=vec3(.19,.13,.06)*pow(max(dot(ray,L),0.),18.);
+    }
+    float outline=clamp(dot(n,vec3(.38,.33,.83)),0.,1.);
+    if(externalView==1){
+       float fillLight=max(dot(n,normalize(vec3(.24,-.65,.88))),0.);
+       color+=vec3(.083,.095,.104)*fillLight*max(.14,up);
+       color*=.891+.175*smoothstep(-.25,.75,n.z);
+    }
+    color+=vec3(.091,.086,.079)*outline*(.15+rim);
+ }
  if(material==1)color=C*1.06;
  if(material==18)color=C*.58;
  if(!hand){
@@ -302,7 +450,31 @@ void main(){frag=vec4(tint.rgb,tint.a*(uv.x<0.?1.:texture(atlas,uv).r));}
 )GL";
 struct Renderer {
     Particles particles;
-    GLuint fxProgram=0;
+    GLuint fxProgram=0,materialArray=0;
+    static constexpr int layers=22, layerSize=768, layerBytes=layerSize*layerSize*4;
+    void loadLayer(int i,const void* data){
+        glActiveTexture(GL_TEXTURE2);
+        if(!i){
+            glGenTextures(1,&materialArray);glBindTexture(GL_TEXTURE_2D_ARRAY,materialArray);
+            glTexStorage3D(GL_TEXTURE_2D_ARRAY,10,GL_RGBA8,layerSize,layerSize,layers);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        }
+        glBindTexture(GL_TEXTURE_2D_ARRAY,materialArray);
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,layerSize,layerSize,1,GL_RGBA,GL_UNSIGNED_BYTE,data);
+        if(i==layers-1){
+            glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            glUseProgram(world);glBindFramebuffer(GL_FRAMEBUFFER,sunFbo);
+            glViewport(0,0,2048,2048);glClear(GL_DEPTH_BUFFER_BIT);
+            glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);
+            glUniform1i(glGetUniformLocation(world,"shadowPass"),1);
+            room.render();
+            glBindFramebuffer(GL_FRAMEBUFFER,0);
+            glUniform1i(glGetUniformLocation(world,"shadowPass"),0);
+            glBindTexture(GL_TEXTURE_2D,sunTex);
+        }
+        glActiveTexture(GL_TEXTURE0);
+    }
     GLuint sunTex=0,sunFbo=0;
     GLuint world=0,flat=0,atlas=0,pixels=0,overlay=0;
     int sx=0,sy=0;
@@ -351,8 +523,7 @@ struct Renderer {
         if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)error+="No depth texture";
         glBindTexture(GL_TEXTURE_2D,atlas);
         glViewport(0,0,2048,2048);glEnable(GL_DEPTH_TEST);glClear(GL_DEPTH_BUFFER_BIT);
-        glUseProgram(world);glUniform1i(glGetUniformLocation(world,"shadowPass"),1);
-        room.render();
+        glUseProgram(world);glUniform1i(glGetUniformLocation(world,"surfaces"),2);
         glBindFramebuffer(GL_FRAMEBUFFER,0);
         glUniform1i(glGetUniformLocation(world,"shadowPass"),0);
         glUniform1i(glGetUniformLocation(world,"sunDepth"),1);
@@ -415,6 +586,9 @@ struct Renderer {
         glClearColor(.52f,.65f,.69f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         glUseProgram(world);
         auto vec=[&](const char* s,V p){glUniform3f(glGetUniformLocation(world,s),p.x,p.y,p.z);};
+        vec("body",ui.base());
+        vec("basis",Axes::rotation(ui.bodyYaw()).f);
+        glUniform1i(glGetUniformLocation(world,"externalView"),ui.thirdPerson()?1:0);
         auto view=ui.view();vec("eye",ui.eye());vec("forward",view.f);vec("right",view.r);vec("up",view.u);
         glUniform2f(glGetUniformLocation(world,"lens"),float(sy)/sx/ui.tanHalfVertical(),1/ui.tanHalfVertical());
         glUniform1i(glGetUniformLocation(world,"quality"),ui.cfg.quality);
@@ -424,7 +598,7 @@ struct Renderer {
         int kind=glGetUniformLocation(world,"kind");
         glUniform1i(kind,0);room.render();glUniform1i(kind,1);targets.render();
         particles.draw(ui,fxProgram,false);
-        glUseProgram(world);glClear(GL_DEPTH_BUFFER_BIT);glUniform1i(kind,2);weapon.render();
+        glUseProgram(world);if(!ui.thirdPerson())glClear(GL_DEPTH_BUFFER_BIT);glUniform1i(kind,2);weapon.render();
         particles.draw(ui,fxProgram,true);
         glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(flat);glUniform2f(glGetUniformLocation(flat,"viewport"),ui.width,ui.height);

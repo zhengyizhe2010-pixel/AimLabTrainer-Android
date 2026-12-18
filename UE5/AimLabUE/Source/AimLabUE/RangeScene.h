@@ -5,7 +5,9 @@
 namespace Loft {
 // Each solid can be submitted as an Unreal instance or expanded to GL triangles.
 // Cylinder local Z is its axis. Luminous pieces have an independent material ID.
+struct SurfaceVertex{V p,n;uint32_t tint;};
 struct Scene {
+    std::vector<SurfaceVertex> triangles;
     std::vector<Solid> solids;
     V root;
     Axes frame;
@@ -199,6 +201,24 @@ struct Scene {
         }
         box({1104,-803,294},{14,116,10},0xffe6b3,{},true);
         drain(1102,-1095,272);
+        // Slatted garage header, side guides, utility meter and rain guards.
+        for(int k=0;k<5;k++)box({1101,-804,251.f-k*6.2f},{11,463,5.81f},Steel|0x797872);
+        for(float s:{-1.f,1.f}){
+            box({1101,-804+s*231,116},{16,9,230},Steel|0x44433d);
+            box({1100,-804+s*264,188},{19,22,41},Steel|0x282b28);
+            box({1092,-804+s*264,186},{12,14,23},0xffedce,{},true);
+            for(int i=0;i<3;i++)box({1084,-804+s*264,176.f+i*10},{2.9f,18,2.2f},Steel|0x484038);
+            rod({1664,63+131*s,216},{1543,63+131*s,282},6.13f,Timber|0x544030);
+        }
+        box({1356,389,146},{24,49,83},Steel|0x827e69);
+        box({1343,390,146},{6,45,77},Steel|0x9a998a);
+        box({1339,390,163},{3,22,15},Glass|0x344647);
+        rod({1350,371,111},{1350,371,11},5,Steel|0x605a50);
+        for(int i=0;i<4;i++)box({1339,390,119.f+i*4},{4,27,2},Steel|0x605e54);
+        for(float y:{567.f,940.f}){
+            rod({1337,y-89,392},{1337,y+89,392},3.7f,Steel|0x343d39);
+            for(int i=0;i<10;i++)rod({1337,y-87+i*19.28f,374},{1337,y-87+i*19.28f,393},1.76f,Steel|0x454c48);
+        }
         for(int i=0;i<4;i++){
             float y=-428.f+i*50;
             tube({1615,y,36},56,69,0x985131);
@@ -211,7 +231,7 @@ struct Scene {
         }
     }
     void hall(){
-        solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
+        triangles.clear();solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
         box({0,0,-27},{8400,8400,53},Lawn|0x78964c);
         box({458,0,-10},{2440,1824,20},Paving|0xbcb5a3);
         villa();
@@ -283,7 +303,7 @@ struct Scene {
         }
     }
     void targets(const Course& c){
-        solids.clear();
+        triangles.clear();solids.clear();
         Axes facing=Axes::rotation(0,Tau/4);
         for(int i=0;i<5;i++){
             const auto& m=c.marks[i];
@@ -337,9 +357,10 @@ struct Scene {
             box(p,V{1.5f,.68f,1}*size,tint,Axes::rotation(q+t*19,t*29,t*6),metal&&t<.08f);
         }
     }
+    void operatorMesh(const Course&);
     // Art-directed view models, built in camera space. No game assets are imported.
     void handheld(const Course& c){
-        solids.clear();
+        triangles.clear();solids.clear();
         bool ak=c.cfg.gear==1,pistol=c.cfg.gear==2;
         const auto v=c.pose();root=v.root;frame=v.frame;
         const float recoil=cap(c.flare/.07f,0,1);
@@ -371,11 +392,14 @@ struct Scene {
                 box({px-.26f*length,0,high+.211f},{.06f,width-.08f,.048f},iron);
             }
         };
+        const bool external=c.thirdPerson();
+        if(!external){
         // Right forearm, fitted cuff and articulated leather gripping hand.
         oval({-11,7,-15},{19,13,32},cloth,Axes::rotation(-.35f,-.6f,.22f));
         rod({-4,4,-10},{-16,11,-20},12,cloth);
         rod({-2,2,-8},{-5,4,-11},11.3f,grip);
         rod({-3.2f,2.8f,-9},{-4.2f,3.4f,-10},11.9f,seam);
+        }
         oval({.6f,1.5f,-5},{10,8.9f,11.5f},glove,Axes::rotation(-.18f,.14f));
         box({1,0,-5.4f},{5.9f,4.4f,10},grip,Axes::rotation(0,.26f));
         for(int i=0;i<3;i++){
@@ -410,6 +434,16 @@ struct Scene {
             bevel(-9,14,5.54f,5.94f,-.11f,ak?gunmetal:black);
             bevel(-9.8f,3,5.76f,3.2f,-1.22f,black);
             barrel(-19,-8,2.67f,.4f,black);
+            // Rounded shoulder pad, stamped hardware and beveled cheeks.
+            bevel(-26,-15,5.62f,5.2f,.4f,ak?walnut:gunmetal);
+            bevel(-27.8f,-25,5.86f,10.54f,-1.9f,grip);
+            bar({-24,0,-5},{-12,0,-.84f},4.15f,2.45f,ak?walnut:black);
+            for(int k=0;k<5;k++)box({-26.4f,0,-5.5f+k*1.91f},{3.31f,5.88f,.32f},grip);
+            for(int k=0;k<3;k++)bolt(-21+3*k,-2.87f,.61f,.66f);
+            tube({-5.74f,-3.09f,1.74f},1.24f,.33f,bright,Axes::rotation(.0f,.0f,Tau*.25f));
+            for(int i=0;i<5;i++)box({-7.3f+.65f*i,-2.805f,-1.83f},{.35f,.086f,.48f},iron);
+            box({-2.73f,2.78f,1.14f},{11.9f,.32f,1.74f},grip);
+            box({1.02f-recoil*5.7f,3.18f,1.2f},{4.81f,.52f,1.54f},iron);
             barrel(-16,-10.8f,2.94f,.4f,grip);
             for(int j=0;j<5;j++)barrel(-11.2f-j*.55f,-11.f-j*.55f,3.03f,.4f,gunmetal);
             for(int i=0;i<3;i++)bolt(-3.f+i*4.7f,-2.84f,.54f,.78f);
@@ -470,12 +504,14 @@ struct Scene {
                 bolt(1.2f,-4.24f,5.51f,1.73f);
                 box({-1.12f,0,4.91f},{.31f,3.4f,.81f},iron);
             }
+            if(!external){
             // Left support hand and stitched sleeve.
             rod({-.5f,-21,-24},{16,-6.5f,-7.9f},10.9f,cloth);
             oval({8.3f,-13.7f,-16.4f},{18,12,13},cloth,Axes::rotation(.71f,.61f));
             for(int j=0;j<4;j++){
                 float k=j*1.21f;
                 rod({11+k,-11+k,-13+k},{12+k,-10+k,-12+k},11.3f-.14f*j,j==1?seam:grip);
+            }
             }
             oval({19.7f,-2.34f,-4.31f},{14,10,9.4f},glove,Axes::rotation(.45f,.11f));
             for(int j=0;j<4;j++){
@@ -487,7 +523,9 @@ struct Scene {
             oval({23,-4.97f,1.19f},{3.92f,.59f,1.92f},seam,Axes::rotation(0,.08f));
         }
         root={};frame={};
-        for(const auto& fx:c.events)if(fx.serial)casing(fx,c.visualTime-fx.birth);
+        if(external)operatorMesh(c);
+        if(c.screen!=Inspect)for(const auto& fx:c.events)if(fx.serial)casing(fx,c.visualTime-fx.birth);
     }
 };
 } // namespace Loft
+#include "RangeOperator.h"
