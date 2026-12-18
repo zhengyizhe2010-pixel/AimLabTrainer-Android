@@ -7,13 +7,32 @@ sdk="${ANDROID_HOME:?}"
 export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
 img="system-images;android-35;google_apis;x86_64"
 sdkmanager "platform-tools" "emulator" "$img" >/dev/null
-echo no | avdmanager create avd -n loft_preview_ci -k "$img" --device pixel_6 --force
+export ANDROID_USER_HOME="${RUNNER_TEMP:-/tmp}/loft-android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+unset ANDROID_SDK_HOME
+mkdir -p "$ANDROID_AVD_HOME"
+avd="$ANDROID_AVD_HOME/loft_preview_ci.avd"
+avdmanager create avd -n loft_preview_ci -k "$img" --device pixel_6 --force --path "$avd" <<< no
+test -s "$avd/config.ini"
+# SDK distributions disagree about where to put the small AVD locator.
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" > "$ANDROID_AVD_HOME/loft_preview_ci.ini"
+emulator -list-avds | tee smoke/installed.txt
+grep -Fx loft_preview_ci smoke/installed.txt
+adb start-server
 export ANDROID_SERIAL=emulator-5580
 emulator -avd loft_preview_ci -port 5580 -no-window -no-audio -no-snapshot -no-boot-anim \
-    -gpu swiftshader_indirect -no-metrics -cores 2 -memory 3072 >smoke/emulator.log 2>&1 &
+    -gpu swiftshader -no-metrics -cores 2 -memory 3072 >smoke/emulator.log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-timeout 230 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 3; done'
+limit=$((SECONDS+210))
+until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do
+    if ! kill -0 "$pid" 2>/dev/null || (( SECONDS >= limit )); then
+        tail -n 60 smoke/emulator.log
+        exit 1
+    fi
+    sleep 3
+done
 adb shell input keyevent 82
 adb shell settings put system screen_off_timeout 180000
 adb shell wm size 720x1560

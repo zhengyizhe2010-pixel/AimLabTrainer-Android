@@ -1,40 +1,36 @@
 #pragma once
-
 #include "CoreMinimal.h"
-#include "GameFramework/Character.h"
+#include "GameFramework/Pawn.h"
+#include "InputCoreTypes.h"
 #include "TrainingCharacter.generated.h"
 
+class UCameraComponent;
+class ATrainingRoom;
+namespace Loft { struct UI; }
+
 UCLASS()
-class AIMLABUE_API ATrainingCharacter : public ACharacter
+class AIMLABUE_API ATrainingCharacter : public APawn
 {
     GENERATED_BODY()
-
 public:
     ATrainingCharacter();
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Tick(float DeltaSeconds) override;
-    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
-
-protected:
-    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Camera")
-    class UCameraComponent* FirstPersonCamera;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mobile Controls")
-    float VirtualStickRadius = 110.0f;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Mobile Controls")
-    float LookSensitivity = 0.12f;
-
-    int32 MoveFinger = INDEX_NONE;
-    int32 LookFinger = INDEX_NONE;
-    FVector2D MoveOrigin = FVector2D::ZeroVector;
-    FVector2D LastLookPosition = FVector2D::ZeroVector;
-    FVector2D MoveInput = FVector2D::ZeroVector;
-
-    void MoveForward(float Value);
-    void MoveRight(float Value);
-    void TurnAtRate(float Value);
-    void LookUpAtRate(float Value);
-    void OnTouch(ETouchIndex::Type FingerIndex, ETouchType::Type TouchType, FVector Location);
-    void UpdateVirtualMovement();
-    void TrySelectMarker(const FVector2D& ScreenPosition);
+    virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+    const Loft::UI* State() const {return Game.Get();}
+private:
+    UPROPERTY(VisibleAnywhere,Category="Training") TObjectPtr<UCameraComponent> Camera;
+    UPROPERTY() TObjectPtr<ATrainingRoom> Room;
+    TSharedPtr<Loft::UI> Game;
+    int32 LastQuality=-1;
+    int32 LastRate=-1;
+    void TouchBegin(ETouchIndex::Type Finger,FVector Point);
+    void TouchUpdate(ETouchIndex::Type Finger,FVector Point);
+    void TouchEnd(ETouchIndex::Type Finger,FVector Point);
+    void Back();
+    void Suspend();
+    void WriteProfile();
+    void ApplySettings();
+    void PlayCues(int32 Flags);
 };

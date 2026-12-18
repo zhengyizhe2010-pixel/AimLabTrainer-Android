@@ -2,7 +2,7 @@ name: AimLab 2.0 gameplay tests and native Android preview
 on:
   push:
     branches: [ue5-prototype]
-    paths: ['UE5/**', 'Tests/**', 'AndroidPreview/**', '.github/workflows/loft-preview.yml']
+    paths: ['UE5/AimLabUE/Source/AimLabUE/Range*.h', 'Tests/**', 'AndroidPreview/**', '.github/workflows/loft-preview.yml']
 permissions:
   contents: read
 jobs:

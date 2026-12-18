@@ -1,0 +1,9 @@
+Binaries/
+Build/Android/*.keystore
+Build/Android/*.jks
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+__pycache__/
