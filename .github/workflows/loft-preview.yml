@@ -39,7 +39,7 @@ jobs:
           path: AndroidPreview/out/mix-kit/
           if-no-files-found: error
       - name: Test the standard audio ARM64 package on a fresh Android 15 emulator
-        timeout-minutes: 18
+        timeout-minutes: 23
         run: |
           if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm

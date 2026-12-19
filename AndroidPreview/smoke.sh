@@ -106,15 +106,35 @@ PY
     return 1
 }
 wait_ready() {
-    local app_pid
-    app_pid=$(adb shell pidof "$app" | tr -d '\r')
+    # ARM64 translation and SwiftShader can take more than four minutes to
+    # present the first frame on a cold two-core runner. Keep the same checks
+    # for a ready frame, the foreground activity and an uninterrupted PID.
+    local app_pid current start=$SECONDS tick=0
+    app_pid="$(adb shell pidof "$app" | tr -d '\r')"
     test -n "$app_pid"
-    for k in {1..72}; do
-        if adb logcat -d --pid="$app_pid" -s AimLab:I | grep 'COURTYARD_READY'; then sleep 3; focused_game; return; fi
-        adb shell pidof "$app" > /dev/null || return 1
+    while (( SECONDS-start < 420 )); do
+        if adb logcat -d --pid="$app_pid" -s AimLab:I | grep 'COURTYARD_READY'; then
+            echo "Ready after $((SECONDS-start))s"
+            sleep 3
+            focused_game
+            return
+        fi
+        current="$(adb shell pidof "$app" | tr -d '\r' || true)"
+        if [[ "$current" != "$app_pid" ]]; then
+            echo 'Android process changed before presenting a frame'
+            break
+        fi
+        if (( tick++ % 10 == 0 )); then
+            echo "Waiting for first Android frame after $((SECONDS-start))s"
+            adb logcat -b events -d -s am_crash:I am_anr:I >smoke/process-errors.txt
+            if grep -F "$app" smoke/process-errors.txt; then return 1; fi
+        fi
         sleep 3
     done
+    echo "No completed first frame after $((SECONDS-start))s"
     adb logcat -b crash -d >smoke/crash.txt
+    adb logcat -d --pid="$app_pid" -s AimLab:I AndroidRuntime:E >smoke/readiness.txt || true
+    adb exec-out screencap -p >smoke/readiness.png || true
     return 1
 }
 wait_ready
