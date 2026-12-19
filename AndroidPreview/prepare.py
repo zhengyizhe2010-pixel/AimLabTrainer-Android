@@ -29,7 +29,7 @@ def mix_court(cue, frames, click):
         direct[j]=v+.235*(v-body)+low*(.27 if cue==6 else .12)
         walls[j]=body-.49*low
     # Soft mechanical movement after the initial transient, from the reload cue.
-    offset={0:64,6:91,7:73}[cue]*24
+    offset={0:64,6:91,7:73,10:49,11:109}[cue]*24
     for j in range(24*88):
         direct[offset+j]+=(click[j+24*53]-click[j+24*52])*.116*min(j/65,1,(24*88-j)/420)
     channels=[]
@@ -91,3 +91,11 @@ for k,duration in [(1,.19),(2,.28),(4,.08),(5,.58)]:
 # A private build may supply its own short stereo cues at packaging time.
 for original,variant in ((6,8),(0,9)):
     (sounds/f"{variant}.wav").write_bytes((sounds/f"{original}.wav").read_bytes())
+
+# Original field-game mixes from two CC0 recordings, shared with the UE project.
+bonus = (source / "RangeBonus.inl").read_text().split("{",1)[1].split("}",1)[0].split(",")
+assert len(bonus)==2
+for i,clip in enumerate(bonus,10):
+    frames=base64.b64decode("".join(re.findall(r'"([^"]+)"',clip)),validate=True)
+    assert len(frames)==21600
+    save(i,mix_court(i,frames,pcm(reloadBytes)),2)

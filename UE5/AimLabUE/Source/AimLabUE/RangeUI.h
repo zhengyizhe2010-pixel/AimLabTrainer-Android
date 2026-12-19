@@ -32,7 +32,7 @@ enum Action {
     Resume=1,ChooseMode,ChooseGear,Setup,OpenEdit,ResetRun,EndRun,Back,Start,
     Less,More,LessADS,MoreADS,Normal,ToggleSound,ToggleFPS,Bigger,Smaller,Brighter,Fainter,Toggle,NextKey,
     ResetLayout,SaveLayout,FlipBar,PauseNow,ToggleFX,ShowPlayer,ShowReturn,ShowZoom,ShowNext,
-    SkinA=-1,SkinB=-2,FlyStart=-3,FlyExit=-4,FlyBoost=-5,FlyOver=-6,FlyHUD=-7,StickLess=-8,StickMore=-9,Yard=-10,Studio=-11,SuitAt=-24,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
+    SkinA=-1,SkinB=-2,FlyStart=-3,FlyExit=-4,FlyBoost=-5,FlyOver=-6,FlyHUD=-7,StickLess=-8,StickMore=-9,Yard=-10,Studio=-11,Town=-12,SuitAt=-24,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
 };
 struct UI:Course {
     std::vector<Paint> draw;
@@ -96,7 +96,7 @@ struct UI:Course {
             case Setup:previous=screen;open(Options);break;
             case OpenEdit:open(Edit);break;
             case ResetRun:releaseAll();start(mode,seconds);break;
-            case Yard:case Studio:chosenSite=(a==Studio);break;
+            case Yard:case Studio:case Town:chosenSite=a==Town?2:int(a==Studio);break;
             case Start:releaseAll();
                 if(chosenSite!=cfg.site){cfg.site=chosenSite;walls.clear();dirty=true;}
                 start(chosenMode,chosenTime);break;
@@ -114,7 +114,7 @@ struct UI:Course {
             case ShowPlayer:orbit=2.43f;inspectHeight=0;inspectionZoom=0;open(Inspect);break;
             case ShowReturn:open(Live);break;
             case ShowZoom:inspectionZoom=1-inspectionZoom;break;
-            case ShowNext:switchTo((cfg.gear+1)%3);break;
+            case ShowNext:switchTo((cfg.gear+1)%equipmentCount);break;
             case ToggleFX:cfg.vfx^=1;dirty=true;break;
             case ToggleFPS:cfg.showFps^=1;dirty=true;break;
             case Bigger:case Smaller:b.scale=cap(b.scale+(a==Bigger?.1f:-.1f),.6f,1.6f);break;
@@ -228,7 +228,7 @@ struct UI:Course {
                     case ChangeView:flipView();break;
                     case Showcase:act(ShowPlayer);break;
                     case Spectator:act(FlyStart);break;
-                    case Swap:switchTo((cfg.gear+1)%3);break;
+                    case Swap:switchTo((cfg.gear+1)%equipmentCount);break;
                 }
                 return;
             }
@@ -276,7 +276,7 @@ struct UI:Course {
             float L=x-r*2.32f;
             rect(L,y-r*.76f,r*4.64f,r*1.52f,Ink,a*.9f);
             rect(L,y-r*.76f,4,r*1.52f,on?Mint:gun().accent,a);
-            text(L+r*.31f,y-r*.13f,r*.54f,cfg.gear==0?"M4":cfg.gear==1?"AK":"P9",fg,0,a);
+            text(L+r*.31f,y-r*.13f,r*.54f,shortName(cfg.gear),fg,0,a);
             text(L+r*.32f,y+r*.39f,r*.296f,"切换装备",Mist,0,a);
             text(x+r*.82f,y,r*.77f,num(cells,2),fg,1,a);
             text(x+r*1.76f,y+r*.11f,r*.37f,"/ "+num(gun().cells),Mist,1,a);
@@ -324,16 +324,20 @@ struct UI:Course {
             seg(-.43f,.52f*d,.43f,.52f*d);
         }
     }
+    #include "RangeReadout.inl"
+    const char* roundName()const{return cfg.site==2?townMode(mode):modeName(mode);}
     void live(){
+        if(cfg.site==2)townHUD();
+        indicators();
         float x=width/2,y=height/2;
         rect(34,26,286,58,Ink,.80f);rect(34,26,4,58,Mint);
-        text(57,55,22,modeName(mode),Cloud,0);
+        text(57,55,22,roundName(),Cloud,0);
         text(160,55,23,num(score,4),Mint,0);
         text(301,55,18,shots?num(accuracy())+"%":"-- %",Cloud,2);
         hot(30,18,294,74,ChooseMode);
         if(width>=1220||!seconds){
             rect(328,26,178,58,Ink,.82f);rect(328,26,4,58,cfg.site?0xfec072:Mint);
-            text(407,55,20,cfg.site?"穹顶靶馆":"红瓦庭院",Cloud);
+            text(407,55,20,arenaName(cfg.site),Cloud);
             text(482,55,21,">",cfg.site?0xfec072:Mint);
             hot(328,18,179,74,ChooseMode);
         }
@@ -357,13 +361,13 @@ struct UI:Course {
             if(hit>0)for(int j:{-1,1})line(x+d*12,y+j*12,x+d*21,y+j*21,3,bull?0xffda78:Cloud,hit/.18f);
         }
         rect(x-2,y-2,4,4,Cloud);
-        if(hit>0)text(x,y-55,21,bull?"靶心":"命中",bull?0xffe182:Cloud);
+        if(hit>0&&cfg.site!=2)text(x,y-55,21,bull?"靶心":"命中",bull?0xffe182:Cloud);
         if(streak>=2)text(x,y+61,18,num(streak)+" 连中",Mint);
         if(refill>0){
             rect(x-68,y+99,136,5,Ink);rect(x-68,y+99,136*(1-refill/gun().fill),5,Mint);
             text(x,y+121,16,"换弹中");
         }
-        if(clock<4 && !zoom && !shots && !right && !forward){
+        if(cfg.site!=2&&clock<4 && !zoom && !shots && !right && !forward){
             rect(x-223,height-147,446,40,Ink,.84f);
             text(x,height-127,18,"左摇杆移动    空白处转向    左右开火");
         }
@@ -397,7 +401,7 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"场景与模式":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"COURTYARD   /   2.40      ANDROID":"COURTYARD   /   2.40      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"PINE BAY   /   2.50      ANDROID":"PINE BAY   /   2.50      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
@@ -424,55 +428,19 @@ struct UI:Course {
             tile(left+434,y+454,422,64,"自定义触控布局",OpenEdit,2,22);
         }else if(screen==Sessions){
             const char* tips[]={"五个固定位置，命中后重新出现","五个圆靶沿各自轨道往返移动","单个圆靶随机亮起，限时 1.65 秒","交替排列固定靶和移动靶"};
-            for(int i=0;i<Modes;i++)tile(left,y+104+i*104,238,89,modeName(i),ModeAt+i,chosenMode==i,24);
-            tile(left+280,y+104,280,69,"01    红瓦庭院",Yard,chosenSite==0,23);
-            tile(left+571,y+104,285,69,"02    穹顶靶馆",Studio,chosenSite==1,23);
-            text(left+280,y+208,20,tips[chosenMode],Cloud,0);
+            for(int i=0;i<Modes;i++)tile(left,y+104+i*104,238,89,chosenSite==2?townMode(i):modeName(i),ModeAt+i,chosenMode==i,24);
+            tile(left+280,y+104,185,69,"红瓦庭院",Yard,chosenSite==0,22);
+            tile(left+475,y+104,185,69,"穹顶靶馆",Studio,chosenSite==1,22);
+            tile(left+670,y+104,186,69,"松湾小镇",Town,chosenSite==2,22);
+            text(left+280,y+208,19,chosenSite==2?"24 个人机     100 HP     跑跳移动，击倒后换点重生":tips[chosenMode],Cloud,0);
             const char* times[]={"不限时","30 秒","60 秒"};
             row(left+280,y+242,581,3,times,TimeAt,chosenTime/30);
             text(left+280,y+358,20,chosenTime?"个人最佳     "+num(cfg.high(chosenSite,chosenMode,chosenTime==60)):"暂停后可随时结算本轮成绩",Mint,0);
             tile(left+280,y+416,576,89,"开始新一轮",Start,2,24);
         }else if(screen==Loadout){
-            text(left+428,y+523,16,"P9 与换弹音效    elevenlabs.io",Mist);
-            const char* desc[]={"连续发射     轻回弹","连续发射     强回弹","单次发射     快速换弹"};
-            for(int i=0;i<3;i++){
-                float xx=left+291*i;auto& g=device(i);
-                rect(xx,y+108,274,396,Slate);rect(xx,y+108,274,5,g.accent);
-                text(xx+22,y+159,27,g.name,g.accent,0);
-                auto stroke=[&](float a,float b,float c_,float d,float thick,uint32_t color=Cloud){
-                    line(xx+137+a,y+249+b,xx+137+c_,y+249+d,thick,color);
-                };
-                if(i<2){
-                    stroke(-99,-6,-46,-6,12);stroke(-105,-11,-105,15,9);
-                    stroke(-101,-4,-72,-4,20);stroke(-104,15,-70,-2,6);
-                    stroke(-71,-8,-59,-10,12);stroke(-48,-7,30,-7,25);
-                    stroke(-37,0,-46,31,14);stroke(-40,30,-51,27,5);
-                    stroke(-34,14,-13,14,3);stroke(-13,14,-13,4,3);
-                    stroke(-6,-1,-4,22,17);stroke(-4,22,i?7:-2,37,17);
-                    stroke(14,-8,65,-8,18,i?g.accent:Cloud);
-                    stroke(56,-9,100,-9,7);stroke(91,-9,109,-9,10);
-                    stroke(62,-8,64,-24,4);stroke(64,-24,71,-8,3);
-                    stroke(-40,-21,7,-21,4,g.accent);
-                    if(i==0){
-                       stroke(-38,-26,-17,-26,9);stroke(-35,-26,-33,-38,5);
-                       stroke(-20,-26,-22,-38,5);stroke(-33,-38,-22,-38,4);
-                    }else stroke(-39,-20,-39,-25,5);
-                    for(int p=0;p<5;p++)stroke(19+p*8,-8,22+p*8,-8,3,Slate);
-                    stroke(-26,-10,-1,-10,5,Slate);
-                }else{
-                    stroke(-60,-11,66,-11,18);stroke(-52,2,47,2,10);
-                    stroke(-38,0,-49,49,27);stroke(-61,50,-34,52,5);
-                    stroke(-27,23,6,23,4);stroke(6,23,15,3,5);
-                    stroke(-54,-22,-46,-22,6);stroke(52,-23,58,-23,6);
-                    for(int p=0;p<5;p++)stroke(-50+p*5,-4,-48+p*5,-18,2,Slate);
-                    stroke(7,-12,62,-12,3,g.accent);
-                    stroke(-44,17,-49,41,7,g.accent);
-                }
-                text(xx+137,y+345,19,desc[i]);text(xx+137,y+390,19,num(g.cells)+" 发",Mist);
-                tile(xx+11,y+430,252,62,cfg.gear==i?"使用中":"选用",GearAt+i,cfg.gear==i?1:2);
-            }
+            equipmentMenu(left,y);
         }else if(screen==Pause){
-            text(left,y+133,21,std::string(modeName(mode))+"     /     "+(seconds?num(seconds)+" 秒":"不限时"),Mint,0);
+            text(left,y+133,21,std::string(roundName())+"     /     "+(seconds?num(seconds)+" 秒":"不限时"),Mint,0);
             text(left,y+215,64,num(score,4),Cloud,0);
             text(left,y+285,21,num(hits)+" 次命中     "+num(accuracy())+"% 准确率",Mist,0);
             text(left,y+354,18,"双箭头快切装备，开镜键切换视野",Mist,0);
@@ -482,11 +450,11 @@ struct UI:Course {
             const int cmd[]={ChooseMode,ChooseGear,Setup,ResetRun,EndRun};
             for(int i=0;i<5;i++)tile(left+472,y+105+i*84,384,72,label[i],cmd[i]);
         }else if(screen==Results){
-            text(left,y+146,27,std::string(modeName(mode))+"    /    "+num(int(clock))+" 秒",Mint,0);
+            text(left,y+146,27,std::string(roundName())+"    /    "+num(int(clock))+" 秒",Mint,0);
             text(left,y+246,72,num(score,4),Cloud,0);
             text(left,y+326,21,record?"刷新个人最佳":seconds?"个人最佳    "+num(best()):"自由训练",Mint,0);
-            std::string labels[]={"命中 / 发射","准确率","靶心","最高连中",mode==Reflex?"平均反应":"当前装备"};
-            std::string vals[]={num(hits)+" / "+num(shots),num(accuracy())+"%",num(centers),num(longest),mode==Reflex?(hits?num(int(latency*1000/hits))+" ms":"--"):gun().name};
+            std::string labels[]={"命中 / 发射","准确率",cfg.site==2?"击倒":"靶心","最高连中",cfg.site==2?"当前装备":mode==Reflex?"平均反应":"当前装备"};
+            std::string vals[]={num(hits)+" / "+num(shots),num(accuracy())+"%",num(cfg.site==2?knockouts:centers),num(longest),cfg.site!=2&&mode==Reflex?(hits?num(int(latency*1000/hits))+" ms":"--"):gun().name};
             for(int i=0;i<5;i++){
                 text(left+408,y+130+58*i,20,labels[i],Mist,0);
                 text(left+852,y+130+58*i,23,vals[i],Cloud,2);

@@ -3,6 +3,7 @@
 // One unit = one Unreal centimetre. X forward, Y right, Z up. Angles in radians.
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <type_traits>
@@ -37,12 +38,15 @@ enum Mode { Still, Strafe, Reflex, Mixed, Modes };
 enum Control { Stick, Pulse, Focus, Jump, Duck, Charge, Arsenal, Swap, LeftFire, ChangeView, Showcase, Spectator, Controls };
 enum Screen { Live, Pause, Options, Edit, Loadout, Sessions, Results, Inspect, Flight };
 enum Sound { Emit=1, Ping=2, Center=4, Recharge=8, Select=16, Finished=32 };
+#include "RangeVillage.h"
 struct Device { const char* name; int cells; float interval,fill,bounce; bool held; uint32_t accent; };
 inline const Device& device(int kind) {
     static const Device list[]={
         {"M4  /  夜巡",28,.119f,1.25f,.008f,true,0x91ceca},
         {"AK  /  胡桃",22,.164f,1.42f,.015f,true,0xda9163},
-        {"P9  /  玄铁",12,.21f,.92f,.011f,false,0xe8c572}
+        {"P9  /  玄铁",12,.21f,.92f,.011f,false,0xe8c572},
+        {"S5  /  流星",35,.081f,1.05f,.005f,true,0x69e1d5},
+        {"R8  /  远山",10,.41f,1.67f,.020f,false,0xf89660}
     };
     return list[kind];
 }
@@ -78,12 +82,14 @@ struct Profile {
     uint32_t format=0x414c3430u;
     int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0,vfx=1,third=1,skinId=0,joystick=135,site=0;
     int best[Modes][2]={},insideBest[Modes][2]={};
-    int& high(int scene,int m,int t){return (scene?insideBest:best)[m][t];}
+    int& high(int scene,int m,int t){return (scene==2?townBest:scene?insideBest:best)[m][t];}
     Layout layouts[3];
+    int townBest[Modes][2]={};
     bool valid() const {
-        if(format!=0x414c3430u || joystick<50 || joystick>210 || skinId<0 || skinId>=OutfitCount || (site&~1) || quality<0 || quality>2 || rate<0 || rate>4 ||
-           sensitivity<20 || sensitivity>200 || ads<15 || ads>150 || slot<0 || slot>2 || gear<0 || gear>2 ||
+        if(format!=0x414c3430u || joystick<50 || joystick>210 || skinId<0 || skinId>=OutfitCount || site<0 || site>2 || quality<0 || quality>2 || rate<0 || rate>4 ||
+           sensitivity<20 || sensitivity>200 || ads<15 || ads>150 || slot<0 || slot>2 || gear<0 || gear>=equipmentCount ||
            (sound&~1) || (showFps&~1) || (vfx&~1) || (third&~1)) return false;
+        for(const auto& m:townBest) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& m:insideBest) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& m:best) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& l:layouts) for(const auto& k:l.key)
@@ -144,6 +150,7 @@ struct Course {
     static constexpr int maxFX=8;
     ShotFX events[maxFX];
     int displayed=0;
+    float muzzleLength()const{return cfg.gear==2?15.9f:cfg.gear==1?50.f:cfg.gear==3?39.f:cfg.gear==4?59.f:47.f;}
     Pose pose()const{
         if(thirdPerson())return externalPose();
         const bool pistol=cfg.gear==2,ak=cfg.gear==1;
@@ -159,7 +166,7 @@ struct Course {
         v.root=eye()+view().apply({x,y,z});
         v.frame=view().local(Axes::rotation((pistol?-.095f:-.15f)*(1-focus)+dip*.22f,
               .068f*(1-focus)+kick*.99f+dip*.37f,-.031f*(1-focus)-dip*.92f+recoil*.014f));
-        v.muzzle=v.root+v.frame.apply({pistol?15.9f:(ak?50.f:47.f),0,pistol?1.72f:1.1f});
+        v.muzzle=v.root+v.frame.apply({muzzleLength(),0,pistol?1.72f:1.1f});
         v.side=v.root+v.frame.apply({pistol?5.6f:8.2f,pistol?2.3f:2.9f,pistol?2.2f:1.7f});
         return v;
     }
@@ -182,7 +189,7 @@ struct Course {
         walls.clear();
         for (const auto& s:solids) {
             uint32_t kind=s.tint&0xff000000u;
-            if(!s.cylinder&&!s.oval&&!s.lit && kind!=Sky && kind!=Leaves &&
+            if((!s.cylinder||kind==Trunk||kind==Bark)&&!s.oval&&!s.lit && kind!=Sky && kind!=Leaves &&
                s.size.x*s.size.y*s.size.z>270) walls.push_back(s);
         }
     }
@@ -208,7 +215,12 @@ struct Course {
     bool wallContact(V origin,V direction,float& distance,V& normal,uint32_t& finish) const{
         bool found=false;
         for (const Solid& wall:walls) {
-            float nearD=0.f,farD=distance; V norm,delta=origin-wall.p;
+            V delta=origin-wall.p;
+            float rad=.5f*(wall.size.x+wall.size.y+wall.size.z);
+            if(std::abs(delta.x)>std::abs(direction.x)*distance+rad||
+               std::abs(delta.y)>std::abs(direction.y)*distance+rad||
+               std::abs(delta.z)>std::abs(direction.z)*distance+rad)continue;
+            float nearD=0.f,farD=distance; V norm;
             auto clip=[&](V axis,float size){
                 float o=delta.dot(axis),d=direction.dot(axis),r=.5f*size;
                 if(std::abs(d)<.000001f)return std::abs(o)<=r;
@@ -227,8 +239,8 @@ struct Course {
     }
     void stamp(V point,V normal,int target,uint32_t finish){
         V place=point;
-        if(target>=0){place=point-marks[target].p;place.x=-6.1f;}
-        float size=(target>=0?7.4f:10.6f)*(.9f+.2f*sample());
+        if(target>=0){place=point-marks[target].p;place.x=-6.8f;}
+        float size=(target>=0?10.9f:14.3f)*(.9f+.2f*sample());
         scars[cursor]={place,normal,target,finish,size};
         cursor=(cursor+1)%maxMarks;count=std::min(count+1,maxMarks);
 
@@ -250,16 +262,19 @@ struct Course {
     bool bull=false,record=false;
     float latency=0,refill=0,wait=0;
     uint32_t seed=3418739u;
+    #include "RangeField.inl"
     Course(){ start(Still,0); }
     bool restore(const void* bytes,size_t len) {
-        if(len!=sizeof(Profile)||!bytes)return false;
-        Profile p;std::memcpy(&p,bytes,sizeof p);
+        if((len!=sizeof(Profile)&&len!=offsetof(Profile,townBest))||!bytes)return false;
+        Profile p;std::memcpy(&p,bytes,len);
         if(!p.valid())return false;
-        cfg=p;cells=gun().cells;return true;
+        cfg=p;dirty=len!=sizeof(Profile);cells=gun().cells;
+        if(cfg.site==2)start(Still,0);
+        return true;
     }
     const Device& gun() const {return device(cfg.gear);}
     int accuracy() const {return shots?(int)std::round(100.0*hits/shots):0;}
-    int best() const {return seconds?(cfg.site?cfg.insideBest:cfg.best)[mode][seconds==60]:0;}
+    int best() const {return seconds?(cfg.site==2?cfg.townBest:cfg.site?cfg.insideBest:cfg.best)[mode][seconds==60]:0;}
     int remaining() const {return int(std::ceil(std::max(0.f,float(seconds)-clock)));}
     // Free camera owns separate coordinates. The player and round stay put.
     V flightEye,flightVelocity;
@@ -271,7 +286,8 @@ struct Course {
         flightYaw=aerial?(cfg.site?.26f:.33f):yaw;
         flightPitch=aerial?(cfg.site?-.24f:-.65f):-.21f;
         flightEye=aerial?(cfg.site?V{-567,-485,416}:V{-986,-613,1510}):head()-Axes::rotation(yaw).f*374+V{0,0,153};
-        if(!aerial&&cfg.site){flightEye.x=std::max(flightEye.x,-606.f);flightEye.y=cap(flightEye.y,-898,898); }
+        if(aerial&&cfg.site==2){flightEye={-1890,-1420,3370};flightYaw=.44f;flightPitch=-.82f;}
+        if(!aerial&&cfg.site==1){flightEye.x=std::max(flightEye.x,-606.f);flightEye.y=cap(flightEye.y,-898,898); }
         screen=Flight;
     }
     void flyStep(float dt){
@@ -305,10 +321,19 @@ struct Course {
         if(!thirdPerson())return head();
         Axes basis=Axes::rotation(yaw,pitch);
         float change=cap(focus/.53f,0,1);
-        V d=basis.apply({-176+87*change,0,46-10*change});
+        V d=basis.apply({-302+213*change,0,47-11*change});
         V p=head()+d;
         p.z=std::max(p.z,16.f);
-        p.x=std::max(p.x,-638.f);
+        if(cfg.site!=2)p.x=std::max(p.x,-638.f);
+        else {
+            V axis=p-head();float limit=1;V n;uint32_t mat;
+            float distance=std::sqrt(axis.dot(axis));
+            if(distance>1){
+                float stop=distance;
+                if(wallContact(head(),axis*(1/distance),stop,n,mat))limit=cap((stop-13)/distance,.08f,1.f);
+            }
+            p=head()+axis*limit;
+        }
         return p;
     }
     Axes view()const{
@@ -319,23 +344,28 @@ struct Course {
         V d=head()+a.f*930-eye();
         return Axes::rotation(std::atan2(d.y,d.x),std::atan2(d.z,std::sqrt(d.x*d.x+d.y*d.y)));
     }
-    float tanHalfVertical() const {return screen==Flight?.57f:screen==Inspect?.465f:.535f-focus*.193f;}
+    float tanHalfVertical() const {return screen==Flight?.57f:screen==Inspect?.465f:.535f+(thirdPerson()?.062f*(1-cap(focus/.53f,0,1)):0)-focus*(cfg.gear==4?.276f:.193f);}
     void flipView(){cfg.third^=1;zoom=false;focus=0;dirty=true;sound(Select);}
     V chest()const{
         if(screen==Inspect)return {0,0,140.f+std::sin(visualTime*2.3f)*.28f};
-        return pos+V{0,0,140+lift-47*crouch+std::sin(walk*2)*speed*1.77f+.34f*std::sin(visualTime*2.3f)};
+        float w=walk*1.43f,air=cap(lift/50,0,1);
+        V swing{speed*(6.3f+1.54f*std::sin(2*w))+air*4,
+                speed*3.9f*std::cos(w)+.014f*velocity.dot(Axes::rotation(yaw).r),
+                140+lift-47*crouch+(std::sin(w*2)*2.83f-2.66f)*speed-4*air+.44f*std::sin(visualTime*2.3f)};
+        return pos+Axes::rotation(yaw).apply(swing);
     }
     Pose externalPose()const{
-        const bool pistol=cfg.gear==2,ak=cfg.gear==1,show=screen==Inspect;
+        const bool pistol=cfg.gear==2,show=screen==Inspect;
         float dip=!show&&refill>0?std::sin(Tau*.50f*refill/gun().fill):0;
         float slope=cap(bodyPitch(),-.94f,.84f);
         float recoil=show?0:std::min(flare*13,1.f);
-        Axes basis=Axes::rotation(bodyYaw(),0);
+        Axes basis=Axes::rotation(bodyYaw(),0).local(upperBody());
+        slope-=show?0:speed*.22f*(firing?.24f:1.f);
         V anchor=chest()+basis.apply({4,pistol?7.8f:14.4f,7.37f});
         Pose v;
         v.frame=basis.local(Axes::rotation(pistol?-.062f:-.105f,slope+.031f+recoil*.026f+dip*.24f,-dip*.63f));
         v.root=anchor+v.frame.apply({(pistol?46.f:26.f)-recoil*2.7f-dip*8.f,.0f,-dip*6.4f});
-        v.muzzle=v.root+v.frame.apply({pistol?15.9f:(ak?50.f:47.f),0,pistol?1.72f:1.1f});
+        v.muzzle=v.root+v.frame.apply({muzzleLength(),0,pistol?1.72f:1.1f});
         v.side=v.root+v.frame.apply({pistol?5.6f:8.2f,pistol?2.3f:2.9f,pistol?2.2f:1.7f});
         return v;
     }
@@ -356,14 +386,16 @@ struct Course {
         m.radius=(mode==Reflex?61.f:55.f);
     }
     void start(int type,int duration) {
-        burst=0;burstPause=sideShift=0;
+        burst=0;burstPause=sideShift=torsoTurn=0;
+        knockouts=receipts=0;lastVictim=-1;for(auto& entry:notices)entry=Notice{};
         displayed=0;for(auto& fx:events)fx=ShotFX{};
         count=cursor=0;mode=type;seconds=duration;clock=0;screen=Live;cancel();
         pos=velocity={};yaw=pitch=lift=liftSpeed=walk=speed=0;
         zoom=duck=record=bull=false;focus=crouch=kick=flare=hit=stow=refill=wait=0;
         cells=gun().cells;shots=hits=centers=streak=longest=score=missed=0;latency=0;
         lit=2;
-        for(int i=0;i<5;i++){marks[i]=Marker{};place(i);marks[i].visible=(mode!=Reflex||i==lit);}
+        for(int i=0;i<5;i++){marks[i]=Marker{};place(i);marks[i].visible=cfg.site!=2&&(mode!=Reflex||i==lit);}
+        if(cfg.site==2)for(int i=0;i<botCount;i++)spawn(i,true);
     }
     void jump(){if(lift<=.001f && liftSpeed<=0){duck=false;liftSpeed=375;}}
     void look(float dx,float dy) {
@@ -372,6 +404,7 @@ struct Course {
             if(dy>0)kick=std::max(0.f,kick-dy*gain*.90f);
             if(dx*sideShift<0)sideShift=std::copysign(std::max(0.f,std::abs(sideShift)-std::abs(dx*gain)),sideShift);
         }
+        torsoTurn=cap(torsoTurn+dx*gain,-.6f,.6f);
         yaw=std::remainder(yaw+dx*gain,Tau);
         pitch=cap(pitch-dy*gain*.90f,-1.22f,1.22f);
     }
@@ -385,7 +418,7 @@ struct Course {
     // A pulse is an instantaneous in-game selection on the visible disk.
     int pick(V ray,float& norm,V& contact) const {
         V from=eye();
-        if(ray.x<=.001f)return -1;
+        if(cfg.site==2||ray.x<=.001f)return -1;
         float closest=1e6f;int idx=-1;
         for(int i=0;i<5;i++) {
             const auto& m=marks[i];if(!m.visible)continue;
@@ -403,17 +436,22 @@ struct Course {
         cells--;shots++;wait=gun().interval;flare=.07f;sound(Emit);
         int oldCursor=cursor;
         float dist=0; V pt; V ray=pulseRay(); int idx=pick(ray,dist,pt);
-        float depth=idx<0?4900.f:(pt.x-eye().x)/ray.x;
+        V from=eye();
+        float depth=idx<0?10500.f:(pt.x-from.x)/ray.x;
         V norm;uint32_t finish=0;
-        if(wallContact(eye(),ray,depth,norm,finish)){
-            stamp(eye()+ray*depth,norm,-1,finish);idx=-1;
-        }
-        if(idx<0)streak=0;
+        bool wall=wallContact(from,ray,depth,norm,finish);
+        int part=0,runner=cfg.site==2?selectRunner(from,ray,depth,part):-1;
+        if(runner>=0){pt=from+ray*depth;tag(runner,part,pt);}
+        else if(wall){stamp(from+ray*depth,norm,-1,finish);streak=0;}
+        else if(idx<0)streak=0;
         else {
             auto& m=marks[idx];latency+=m.age;
             bull=dist<=.35f;centers+=bull?1:0;hits++;streak++;longest=std::max(streak,longest);
             score+=(bull?150:100)+std::min(10,streak-1)*5;
-            hit=.18f;stamp(pt,{-1,0,0},idx,0);sound(bull?Center:Ping);
+            int region=bull?InnerRing:dist<.68f?MiddleRing:OuterRing;
+            int value=pointsFor(cfg.gear,region);
+            feedback(pt,-1-idx,region,value,-1);
+            hit=.22f;stamp(pt,{-1,0,0},idx,0);sound(bull?Center:Ping);
             m.visible=false;m.down=mode==Mixed?.42f+.09f*idx:.58f;
             if(mode==Reflex)nextLit();
         }
@@ -432,7 +470,9 @@ struct Course {
         auto& shot=events[shots%maxFX];
         shot=ShotFX{};
         shot.pose=pose();shot.birth=visualTime;shot.serial=shots;shot.gear=cfg.gear;shot.aim=focus;
-        if(cursor!=oldCursor){
+        if(runner>=0){
+            shot.impact=pt;shot.normal=ray*-1.f;shot.material=16;shot.plate=true;
+        }else if(cursor!=oldCursor){
             const auto& scar=scars[oldCursor];
             shot.plate=scar.target>=0;shot.normal=scar.normal;
             shot.impact=shot.plate?marks[scar.target].p+scar.at:scar.at;
@@ -463,7 +503,9 @@ struct Course {
         V desired=Axes::rotation(yaw).apply({forward*k,right*k,0});
         velocity=velocity+(desired-velocity)*(1-std::exp(-(k>0?17:22)*d));
         V intended=pos+velocity*d;
-        pos.x=cap(intended.x,-437,474);pos.y=cap(intended.y,-753,753);
+        if(cfg.site==2)pos=slideTown(pos,intended,36);
+        else {pos.x=cap(intended.x,-437,474);pos.y=cap(intended.y,-753,753);}
+        torsoTurn=smooth(torsoTurn,0,9,d);
         if(pos.x!=intended.x)velocity.x=0;
         if(pos.y!=intended.y)velocity.y=0;
         speed=std::sqrt(velocity.dot(velocity))/403;walk+=speed*d*8;
@@ -478,7 +520,8 @@ struct Course {
         float next=smooth(kick,0,relax,d);pitch=cap(pitch+next-kick,-1.22f,1.22f);kick=next;
         for(float* t:{&flare,&wait,&hit,&stow})*t=std::max(0.f,*t-d);
         if(refill>0){refill=std::max(0.f,refill-d);if(!refill){cells=gun().cells;sound(Select);}}
-        for(int i=0;i<5;i++) {
+        if(cfg.site==2)moveCrowd(d);
+        else for(int i=0;i<5;i++) {
             auto& m=marks[i];place(i);
             if(mode==Reflex && i!=lit)continue;
             if(!m.visible){

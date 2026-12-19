@@ -106,7 +106,7 @@ layout(location=2) in vec3 col;
 layout(location=3) in float surface;
 uniform vec3 eye,forward,right,up;
 uniform vec2 lens;
-uniform int shadowPass,kind;
+uniform int shadowPass,kind,village;
 out vec3 P,N,C;
 out vec3 shadowPosition;
 flat out int material;
@@ -114,15 +114,16 @@ void main() {
  vec3 d=int(surface+.5)==14?at:at-eye;
  if(kind==4 && shadowPass==0){
     // Move the expanded contour a little behind the layered body mesh.
-    float thickness=clamp(.00187*length(d),.165,.61);
+    float thickness=clamp(.00091*length(d),.091,.31);
     d+=normal*thickness+normalize(d)*(thickness*2.32);
  }
  float w=dot(d,forward);
  vec3 L=normalize(vec3(-.79,-.91,1.26));
  vec3 T=normalize(cross(L,vec3(0,0,1)));
  vec3 R=cross(T,L);
- vec3 q=at-vec3(600,0,140);
- vec3 lightSpace=vec3(dot(q,T)/2440.,dot(q,R)/2440.,-dot(q,L)/4450.);
+ vec3 q=at-vec3(village==1?1110.:600.,0,140);
+ float span=village==1?4520.:2440.;
+ vec3 lightSpace=vec3(dot(q,T)/span,dot(q,R)/span,-dot(q,L)/5820.);
  gl_Position=shadowPass==1?vec4(lightSpace,1.):vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,1.00012*w-6.00036,w);
  shadowPosition=.5*lightSpace+.5;
  material=int(surface+.5); P=material==14?at+eye:at; N=normal; C=col;
@@ -138,7 +139,7 @@ flat in int material;
 uniform vec3 eye,forward;
 uniform int kind,quality,shadowPass;
 uniform vec3 muzzle,flash,body,basis;
-uniform int externalView,indoor,gearId;
+uniform int externalView,indoor,gearId,village;
 uniform vec3 itemOrigin,itemAlong,itemUp;
 uniform highp sampler2DArray surfaces;
 uniform highp sampler2D sunDepth;
@@ -186,7 +187,7 @@ void main(){
    float l=dot(n,normalize(vec3(-.79,-.91,1.26)))*.5+.5;
    vec3 albedo=foliage.rgb/max(.46,foliage.a);
    vec3 lit=albedo*vec3(1.31,.98,.87)*C.z*(.48+.8*l*shadow(l));
-   frag=vec4(mix(lit+vec3(.017,.032,.028),vec3(.75,.87,1.),smoothstep(790.,4400.,length(P-eye))*.57),1.);return;
+   frag=vec4(mix(lit+vec3(.017,.032,.028),vec3(.75,.87,1.),smoothstep(790.,village==1?7160.:4400.,length(P-eye))*.57),1.);return;
  }
  if(shadowPass==1){frag=vec4(1.);return;}
  if(material==14){frag=vec4(atmosphere(-V),1.);return;}
@@ -302,7 +303,7 @@ void main(){
  else if(material==5){layer=6;tile=393.;relief=.77;}
  else if(material==7||material==13||material==19){layer=8;tile=hand?48.:117.;relief=.46;}
  else if(material==12||material==15||material==20){layer=10;tile=hand?39.:139.;relief=.23;}
- else if(material==16){layer=12;tile=19.;relief=.30;}
+ else if(material==16){layer=12;tile=18.;relief=.44;}
  else if(material==17){layer=14;tile=27.;relief=.43;}
  else if(material==9||material==8){layer=16;tile=material==9?255.:151.;relief=1.;}
  else if(material==10){layer=18;tile=193.;relief=.81;}
@@ -464,25 +465,23 @@ void main(){
     }
  }
  if(kind==3 && material!=21){
-    // Posterised diffuse on the figure, with a narrow ink edge and a
-    // directional rim. Specular highlights stay continuous on the weapon.
-    float key=dot(n,normalize(vec3(.56,-.43,.77)));
-    float band=.46+.205*smoothstep(-.47,-.402,key)
-        +.235*smoothstep(.074,.135,key)+.212*smoothstep(.66,.71,key);
+    // Smooth fabric bounce and cloth edges. Lighting stays locked to
+    // the room as the shoulders twist and the head counter-rotates.
     float facing=abs(dot(n,V));
-    vec3 ink=vec3(.038,.053,.091);
-    vec3 paint=C*band*mix(vec3(1.),vec3(.87,.99,1.095),float(indoor));
-    float edgeLight=smoothstep(.68,.73,dot(n,normalize(vec3(-.63,.4,.78))));
-    vec3 bright=mix(vec3(1.,.814,.57),vec3(.44,.876,1.),float(indoor));
-    paint+=bright*edgeLight*(.078+.34*rim);
-    paint+=vec3(.027,.038,.060)*(1.-max(key,0.));
-    color=mix(paint,color,.29);
-    color=mix(ink,color,smoothstep(.031,.122,facing));
+    float sun=max(dot(n,normalize(vec3(.26,-.48,.85))),0.);
+    vec3 ambient=mix(vec3(.37,.43,.49),vec3(.84,.83,.76),.5+.5*n.z);
+    vec3 diffuse=C*(ambient+sun*.48)*mix(vec3(1.),vec3(.88,1.,1.07),float(indoor));
+    color=mix(color,diffuse,.32);
+    float micro=noise(atlasUV*2.4);
+    if(material==16)color*=.90+.16*micro+.085*pow(1.-facing,3.);
+    color+=vec3(.98,.84,.71)*rim*(.043+.083*sun);
+    color*=mix(.66,1.,smoothstep(.01,.108,facing));
  }
+ if(village==1 && !hand){color=(color-.32)*1.056+.32; color+=vec3(.044,.029,.019)*nl*vis;}
  if(material==1)color=C*1.06;
  if(material==18)color=C*.58;
  if(!hand){
-    color=mix(color,indoor==1?vec3(.26,.41,.57):vec3(.792,.833,.858),smoothstep(420.,5220.+min(4800.,max(0.,eye.z-310.)*3.6),distance(eye,P))*.75);
+    color=mix(color,indoor==1?vec3(.26,.41,.57):vec3(.792,.833,.858),smoothstep(420.,(village==1?8610.:5220.)+min(4800.,max(0.,eye.z-310.)*3.6),distance(eye,P))*.75);
  }else color+=vec3(.057,.066,.084)*rim;
  if(flash.x>.001){
     vec3 d=muzzle-P;
@@ -543,6 +542,7 @@ struct Renderer {
             glEnable(GL_DEPTH_TEST);glDisable(GL_BLEND);glUseProgram(world);glBindFramebuffer(GL_FRAMEBUFFER,sunFbo);
             glViewport(0,0,2048,2048);glClear(GL_DEPTH_BUFFER_BIT);
             glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);
+            glUniform1i(glGetUniformLocation(world,"village"),int(currentSite==2));
             glUniform1i(glGetUniformLocation(world,"shadowPass"),1);
             room.render();
             glBindFramebuffer(GL_FRAMEBUFFER,0);
@@ -671,7 +671,8 @@ struct Renderer {
         glClearColor(.52f,.65f,.69f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         glUseProgram(world);
         auto vec=[&](const char* s,V p){glUniform3f(glGetUniformLocation(world,s),p.x,p.y,p.z);};
-        glUniform1i(glGetUniformLocation(world,"indoor"),currentSite);
+        glUniform1i(glGetUniformLocation(world,"indoor"),int(currentSite==1));
+        glUniform1i(glGetUniformLocation(world,"village"),int(currentSite==2));
         vec("body",ui.base());
         vec("basis",Axes::rotation(ui.bodyYaw()).f);
         glUniform1i(glGetUniformLocation(world,"externalView"),ui.thirdPerson()?1:0);
@@ -689,7 +690,7 @@ struct Renderer {
         glUseProgram(world);
         if(!ui.thirdPerson())glClear(GL_DEPTH_BUFFER_BIT);
         else{
-            if(ui.cfg.quality>0){glUniform1i(kind,4);actor.render();}
+            if(ui.cfg.quality==1){glUniform1i(kind,4);actor.render();}
             glUniform1i(kind,3);actor.render();
         }
         glUniform1i(kind,2);weapon.render();

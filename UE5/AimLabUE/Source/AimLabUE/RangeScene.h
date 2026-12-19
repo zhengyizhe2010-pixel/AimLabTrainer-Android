@@ -243,8 +243,11 @@ struct Scene {
         }
     }
     #include "RangeStudio.inl"
+    #include "RangeTown.inl"
+    #include "RangeRunners.inl"
     void hall(int site=0){
         if(site==1){studio();return;}
+        if(site==2){town();return;}
         triangles.clear();solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
         // Keep grass outside the paved rectangle. A single horizon-sized quad
         // under the paving used to win depth tests on some mobile renderers.
@@ -324,13 +327,13 @@ struct Scene {
             V point=scar.at;
             if(scar.target>=0){
                 const Marker& mark=c.marks[scar.target];
-                if(!mark.visible)continue;
+                if(!mark.visible && (c.mode==Reflex || mark.down<.25f))continue;
                 point=mark.p+scar.at;
             }
             Axes a=normalAxes(scar.normal);
             float w=scar.width;
             uint32_t edge=scar.target>=0?0xefd6ab:scar.material==2?0x935037:0x998677;
-            float lift=.22f+float(i%5)*.045f;
+            float lift=.64f+float(i%5)*.072f;
             tube(point+scar.normal*lift,w*1.27f,.19f,edge,a);
             tube(point+scar.normal*(lift+.16f),w,.17f,Ash|0x291c15,a);
             tube(point+scar.normal*(lift+.28f),w*.56f,.16f,0x0f0e0c,a);
@@ -344,12 +347,17 @@ struct Scene {
     }
     void targets(const Course& c){
         triangles.clear();solids.clear();
+        root={};frame={};
+        if(c.cfg.site==2){
+            V camera=c.eye(),axis=c.view().f;
+            for(int i=0;i<botCount;i++)if(c.crowd[i].hp)runner(c.crowd[i],i,camera,axis,c.screen==Flight);
+        }
         Axes facing=Axes::rotation(0,Tau/4);
-        for(int i=0;i<5;i++){
+        if(c.cfg.site!=2)for(int i=0;i<5;i++){
             const auto& m=c.marks[i];
             V b=m.p;b.z=10;
             tube(b,99,12,0x243038);tube(b+V{0,0,8},74,6,0x67706b);
-            if(!m.visible)continue;
+            if(!m.visible && (c.mode==Reflex||m.down<.25f))continue;
             box({b.x+11,b.y,m.p.z*.5f},{16,12,m.p.z},0x253541);
             box({b.x+2,b.y,m.p.z*.5f},{2,3,m.p.z-58},0xd99341,{},false);
             auto face=[&](float offset,float radius,float thick,uint32_t color,bool light=false){
@@ -434,7 +442,7 @@ struct Scene {
         };
         const bool external=c.thirdPerson();
         box({1,0,-5.4f},{5.9f,4.4f,10},grip,Axes::rotation(0,.26f));
-        float tip=pistol?15.9f:ak?50.f:47.f;
+        float tip=c.muzzleLength();
         if(pistol){
             bevel(-4.1f,14.7f,4.01f,2.75f,-1.16f,grip);
             barrel(12.7f,tip,1.05f,1.72f,black);
@@ -457,6 +465,50 @@ struct Scene {
                 solids[i].p=solids[i].p-frame.f*(recoil*1.9f);
             }
             bolt(3,-2.05f,-1.12f,.73f);
+        }else if(c.cfg.gear>=3){
+            bool compact=c.cfg.gear==3;
+            uint32_t coat=Steel|(compact?0x305e63:0xa88356),accent=c.gun().accent;
+            float end=compact?29.f:39.f;
+            bevel(-10,14,6.01f,6.48f,.22f,coat);
+            bevel(-11,7,5.46f,3.29f,-1.67f,grip);
+            bevel(13,end,5.68f,5.04f,.95f,compact?gunmetal:coat);
+            barrel(end-1,tip,1.18f,1.1f,black);
+            barrel(tip-(compact?7.f:13.f),tip-.3f,2.13f,1.1f,gunmetal);
+            for(int k=0;k<5;k++)barrel(tip-1.17f-k,tip-.77f-k,2.2f,1.1f,black);
+            bevel(-25,-18,4.87f,compact?6.f:8.f,-1.5f,grip);
+            for(float s:{-1.f,1.f}){
+                bar({-21,s*1.7f,1},{-9,s*1.7f,2},1.32f,1.31f,iron);
+                bar({-21,s*1.7f,-3},{-9,s*1.7f,-1},1.32f,1.31f,iron);
+                box({1,s*3.064f,1.11f},{17,.34f,2.23f},black);
+                box({-1.4f,s*3.32f,1.52f},{11.3f,.21f,.34f},bright);
+                for(int j=0;j<5;j++)box({-8.f+j*.84f,s*3.11f,-1.22f},{.46f,.35f,1.71f},grip,Axes::rotation(0,.26f));
+                for(int j=0;j<(compact?6:10);j++)box({15+2.29f*j,s*2.83f,1.51f},{1.39f,.38f,2.21f},black,Axes::rotation(0,.32f));
+                for(int j=0;j<3;j++)box({3.f+j*1.43f,s*3.15f,-1.67f},{.73f,.36f,1.47f},accent,Axes::rotation(0,.54f));
+                for(float x:{-9.f,9.f,13.f,end-1})bolt(x,s*3.f,1.72f,.51f);
+            }
+            float mag=compact?14:8;
+            box({8,0,-mag*.54f-3},{compact?4.2f:9.f,4.29f,mag+3},grip,Axes::rotation(0,compact?-.11f:.07f));
+            box({compact?7.2f:8.3f,0,-4-mag},{compact?5.f:9.32f,4.7f,1.6f},coat);
+            ridges(compact?21:30,-9,3.36f,1.52f,3.88f);
+            bevel(-6,9,4.22f,1.26f,4.49f,black);
+            if(compact){
+                for(float side:{-1.f,1.f}){
+                    rod({1,side*2.81f,5.1f},{1,side*2.81f,10.41f},.89f,gunmetal);
+                    bar({1,side*2.81f,10.41f},{1,side*1.69f,11.41f},.97f,.74f,black);
+                    box({1.86f,side*2.86f,5.5f},{4,.96f,1.88f},black);
+                    box({.21f,side*2.74f,6.23f},{.21f,.72f,.52f},accent);
+                }
+                bar({1,-1.69f,11.41f},{1,1.69f,11.41f},1.07f,.72f,black);
+            }else{
+                auto optic=[](int i,float x,float r){float a=i*Tau/26.f;return V{x,r*std::cos(a),8.1f+r*std::sin(a)};};
+                for(int i=0;i<26;i++){
+                    for(float x:{-7.f,-6.f,8.f,11.f})rod(optic(i,x,3.89f),optic(i+1,x,3.89f),.91f,x==8?coat:black);
+                    bar(optic(i,-6.9f,3.95f),optic(i,11,3.95f),1.14f,.69f,i%3?gunmetal:black);
+                }
+                tube({2,0,12.53f},3.98f,1.83f,grip);
+                tube({2,0,13.22f},4.02f,.22f,accent);
+                for(int i=0;i<10;i++)box({-5.5f+i*.55f,-4.19f,8.1f},{.25f,.51f,.86f},iron);
+            }
         }else{
             bevel(-9,14,5.54f,5.94f,-.11f,ak?gunmetal:black);
             bevel(-9.8f,3,5.76f,3.2f,-1.22f,black);

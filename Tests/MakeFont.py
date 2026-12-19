@@ -2,7 +2,7 @@
 import sys, pathlib, struct
 from PIL import Image,ImageDraw,ImageFont
 head=pathlib.Path(__file__).resolve().parents[1]/"UE5/AimLabUE/Source/AimLabUE"
-letters=sorted(set("".join(f.read_text() for f in head.glob("Range*.h"))+"".join(map(chr,range(32,127))))-set("\r\n\t"))
+letters=sorted(set("".join(f.read_text() for f in head.glob("Range*"))+"".join(map(chr,range(32,127))))-set("\r\n\t"))
 assert len(letters)<=441
 font=ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",36,index=2)
 sheet=Image.new("L",(1024,1024))

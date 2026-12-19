@@ -14,10 +14,11 @@ static Session& session(jlong handle){return *reinterpret_cast<Session*>(handle)
 extern "C" JNIEXPORT jlong JNICALL LOFT(create)(JNIEnv* env,jclass,jbyteArray saved){
     auto* state=new Session;
     state->ui.preview=1;
-    if(saved && env->GetArrayLength(saved)==jsize(sizeof(Profile))){
+    if(saved && (env->GetArrayLength(saved)==jsize(sizeof(Profile)) || env->GetArrayLength(saved)==jsize(offsetof(Profile,townBest)))){
+        jsize bytes=env->GetArrayLength(saved);
         Profile p;
-        env->GetByteArrayRegion(saved,0,sizeof p,reinterpret_cast<jbyte*>(&p));
-        state->ui.restore(&p,sizeof p);
+        env->GetByteArrayRegion(saved,0,bytes,reinterpret_cast<jbyte*>(&p));
+        state->ui.restore(&p,bytes);
     }
     return reinterpret_cast<jlong>(state);
 }

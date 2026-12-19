@@ -55,7 +55,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     }
     private SharedPreferences prefs;
     private SoundPool audio;
-    private final int[] effects = new int[10];
+    private final int[] effects = new int[12];
     private int m4Take,akTake;
     private long game;
     private long previous;
@@ -115,8 +115,8 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         loading.setGravity(Gravity.CENTER);
         loading.setBackgroundColor(0xff0e1d28);
         loading.setClickable(true);
-        loadingLine("A I M L A B     /     2.40",15,0xff6cede0);
-        loadingLine("双境靶场",32,0xfff9f7ee);
+        loadingLine("A I M L A B     /     2.50",15,0xff6cede0);
+        loadingLine("松湾靶场",32,0xfff9f7ee);
         loadingLine("正在载入场景…",15,0xffb9c9d0);
         stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
         setContentView(stage);
@@ -218,8 +218,10 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         quality=(info>>8)&3; target=info>>>16;
         for (int i=0; i<6; i++){
             if ((info & (1<<i))==0) continue;
-            int gear=(info>>10)&3;
-            int clip=(i==0 && gear!=0) ? gear+5 : i;
+            int gear=(info>>10)&7;
+            int clip=i;
+            if(i==0 && gear==2) clip=7;
+            if(i==0 && gear>=3) clip=gear+7;
             if(i==0 && gear==0) clip=((m4Take++ & 1)==0 ? 0 : 9);
             if(i==0 && gear==1) clip=((akTake++ & 1)==0 ? 6 : 8);
             float level=(i==0 ? (gear==1 ? .68f:.79f) : .43f);

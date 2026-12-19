@@ -70,7 +70,7 @@ int main(){
     android.touch(0,0,210,548);android.touch(0,1,374,548);android.advance(.25f);
     assert(android.pos.y>30);android.touch(0,2,0,0);
     tap(992,657);assert(android.screen==Loadout);
-    tap(1071,555);assert(android.screen==Live && android.cfg.gear==2);
+    tap(1100,400);assert(android.screen==Live && android.cfg.gear==2);
     float afterRight=android.pos.y;
     android.touch(0,0,210,548);android.touch(0,1,46,548);android.advance(.25f);
     assert(android.pos.y<afterRight);android.touch(0,2,0,0);
@@ -89,7 +89,8 @@ int main(){
     assert(proof.hits==1 && proof.count==1 && proof.scars[0].target==2);
     Scene traces;
     traces.impressions(proof);
-    assert(traces.solids.empty());
+    assert(traces.solids.size()==6); // Instant, visible bullet impression during the hit flash.
+    traces.solids.clear();
     for(int i=0;i<45;++i)proof.advance(.02f);
     traces.impressions(proof);
     assert(traces.solids.size()==6);
@@ -260,7 +261,7 @@ int main(){
         twin.touch(2,0,float(x),float(y));twin.touch(2,2,float(x),float(y));
     };
     hitUI(405,50);assert(twin.screen==Sessions);
-    hitUI(1059,231);assert(twin.chosenSite==1&&twin.cfg.site==0);
+    hitUI(926,231);assert(twin.chosenSite==1&&twin.cfg.site==0);
     hitUI(925,365);hitUI(935,550);assert(twin.cfg.site==1&&twin.seconds==30&&twin.walls.empty());
     Scene indoor;indoor.hall(1);twin.setWorld(indoor.solids);
     assert(!twin.walls.empty()&&indoor.solids.size()>750);
@@ -269,7 +270,7 @@ int main(){
     twin.start(Still,0);hitUI(1438,180);assert(twin.screen==Inspect);
     for(int i=0;i<OutfitCount;i++){
         hitUI(130,144+i*66);assert(twin.cfg.skinId==i);
-        for(int g=0;g<3;g++){
+        for(int g=0;g<equipmentCount;g++){
             twin.cfg.gear=g;indoor.handheld(twin);
             bool colour=false;
             for(auto& v:indoor.triangles){
@@ -279,10 +280,66 @@ int main(){
         }
     }
     UI cold;assert(cold.restore(&twin.cfg,sizeof(twin.cfg))&&cold.cfg.site==1&&cold.cfg.skinId==5);
-    auto bad=twin.cfg;bad.site=2;assert(!cold.restore(&bad,sizeof bad));
+    auto bad=twin.cfg;bad.site=3;assert(!cold.restore(&bad,sizeof bad));
     bad=twin.cfg;bad.skinId=6;assert(!cold.restore(&bad,sizeof bad));
     twin.back();twin.act(FlyOver);assert(twin.eye().z<500&&twin.eye().z>300);twin.back();
-    hitUI(1318,55);hitUI(770,230);hitUI(936,550);assert(twin.cfg.site==0&&twin.walls.empty());
-    std::puts("Two scenes, isolated records, 6 outfits, 3 weapon views and save validation passed");
+    hitUI(1318,55);hitUI(724,230);hitUI(936,550);assert(twin.cfg.site==0&&twin.walls.empty());
+    std::puts("Two scenes, isolated records, 6 outfits, 5 weapon views and save validation passed");
+    // Keep the layout, selected outfit, scores and sound settings stored by 2.40.
+    UI oldSave;oldSave.cfg.best[2][1]=1099;oldSave.cfg.insideBest[3][0]=435;
+    oldSave.cfg.skinId=4;oldSave.cfg.layouts[1].key[Pulse].x=.55f;
+    UI ported;assert(ported.restore(&oldSave.cfg,offsetof(Profile,townBest)));
+    assert(ported.cfg.skinId==4&&ported.cfg.townBest[0][0]==0&&ported.dirty);
+    assert(ported.cfg.best[2][1]==1099&&ported.cfg.insideBest[3][0]==435&&ported.cfg.layouts[1].key[Pulse].x==.55f);
+    UI v;v.resize(1560,720);v.act(ChooseMode);v.act(Town);v.act(Start);
+    Scene village;village.hall(2);v.setWorld(village.solids);
+    assert(v.cfg.site==2&&village.solids.size()>3500);
+    for(const Runner& r:v.crowd)assert(r.hp==100&&passable(r.p,33));
+    v.emitPulse();assert(v.hits==1&&v.receipts==1&&v.crowd[0].hp==48);
+    assert(v.notices[0].region==HelmetZone&&v.notices[0].damage==52);
+    v.pitch=v.kick=v.wait=0;v.emitPulse();
+    assert(v.knockouts==1&&v.notices[1].hp==0&&v.notices[1].damage==48);
+    V oldLocation=v.crowd[0].p;
+    v.launchFlight();v.advance(.2f);assert(v.crowd[0].hp==0);v.back();
+    for(int n=0;n<240;n++)v.advance(1.f/120);
+    assert(v.crowd[0].hp==100&&(v.crowd[0].p-oldLocation).dot(v.crowd[0].p-oldLocation)>405*405);
+    bool air[botCount]={},run[botCount]={};
+    V from[botCount];
+    for(int i=0;i<botCount;i++)from[i]=v.crowd[i].p;
+    for(int n=0;n<720;n++){
+        v.advance(1.f/60);
+        for(int i=0;i<botCount;i++){
+            auto& b=v.crowd[i];assert(passable(b.p,33)&&b.hp==100);
+            if(b.z>25)air[i]=true;
+            if((b.p-from[i]).dot(b.p-from[i])>129*129)run[i]=true;
+        }
+    }
+    for(int i=0;i<botCount;i++)assert(air[i]&&run[i]);
+    for(int g=0;g<equipmentCount;g++){
+        UI game;game.resize(1560,720);game.cfg.site=2;game.cfg.gear=g;game.start(Mixed,30);
+        for(int part=0;part<5;part++){
+            game.tag(part,part,game.crowd[part].p);
+            assert(game.crowd[part].hp==100-pointsFor(g,part));
+        }
+        game.finish();assert(game.best()>0&&!game.cfg.best[Mixed][0]&&!game.cfg.insideBest[Mixed][0]);
+        UI copy;assert(copy.restore(&game.cfg,sizeof game.cfg));assert(copy.cfg.site==2&&copy.cfg.gear==g);
+        game.cfg.site=0;
+        for(int ring=0;ring<3;ring++){
+            game.start(Still,0);game.cfg.third=0;game.yaw=std::atan2(23.f*ring,930.f);game.emitPulse();
+            assert(game.hits==1&&game.notices[0].region==InnerRing+ring);
+            assert(game.notices[0].damage==pointsFor(g,InnerRing+ring));
+        }
+    }
+    v.start(Still,0);v.cfg.third=0;v.setWorld({Solid{{280,0,150},{50,225,300},{},Brick,false,false}});
+    v.emitPulse();assert(v.count==1&&v.scars[0].target==-1&&!v.hits&&v.crowd[0].hp==100);
+    v.start(Still,0);v.forward=1;v.right=.3f;v.advance(.22f);
+    auto oldPose=v.upperBody();auto oldChest=v.chest();v.advance(.2f);
+    assert(oldPose.f.dot(v.upperBody().f)<.999f&&(oldChest-v.chest()).dot(oldChest-v.chest())>500);
+    v.act(ChooseGear);
+    for(int g=0;g<equipmentCount;g++){
+        v.open(Loadout);v.touch(2,0,1112,263+72*g);v.touch(2,2,0,0);
+        assert(v.screen==Live&&v.cfg.gear==g);
+    }
+    std::puts("Pine Bay 24 runners, five damage regions, three plate rings, respawn, cover, animation and 2.40 profile migration passed");
     std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

@@ -209,7 +209,8 @@ struct OperatorBody {
             cloth(neck+V{.5f,-12,-3},neck+V{11,-11,-21},4.8f,2.4f,shirt,.68f,.94f);
         }
         m.root=m.root+m.frame.apply(neck+V{1,0,.7f});
-        m.frame=m.frame.local(Axes::rotation(-.08f,c.bodyPitch()*.37f,.018f));
+        m.frame=m.frame.local(Axes::rotation(-.08f-.103f*travel*std::sin(gait*1.43f),
+            c.bodyPitch()*.37f+.073f*travel+.07f*air,.018f+.067f*travel*std::cos(gait*1.43f)));
         // Fitted hood, wrap-around amber visor and ear protection.
         skin({}, {},shirtFold,{{-.8f,1,1},{0,6.3f,6,2.35f},{2,9.51f,7.44f,1.4f},{7,10.5f,8.51f,1.04f},
           {10,11.73f,9.42f,.07f},{14,11.5f,9.47f,0},{18,10.87f,9.35f},{22,7,6},{23.5f,.4f,.4f}},.93f,.11f,24);
@@ -262,13 +263,43 @@ struct OperatorBody {
     void build(){
         m.root=origin;m.frame=yaw;
         V shoulders=toLocal(c.chest());
-        V hip={-6-10*crouch,0,91.f-crouch*45.f+std::sin(gait*2.86f)*travel*1.64f};
+        float step=gait*1.43f;
+        float sway=travel*(1-.76f*air);
+        Axes belt=Axes::rotation(-.171f*std::sin(step)*sway,.047f*crouch,-.082f*std::cos(step)*sway);
+        Axes upper=c.upperBody();
+        auto pivot=[&](V joint,Axes rotation){
+            m.frame=yaw.local(rotation);m.root=origin+yaw.apply(joint)-m.frame.apply(joint);
+        };
+        V hip={-6-10*crouch+air*4,-3.1f*std::cos(step)*sway,91.f-crouch*45.f+std::sin(gait*2.86f)*travel*2.13f-3.35f*air};
         V direction=inspection?V{}:unit({yaw.f.dot(c.velocity),yaw.r.dot(c.velocity),0});
+        pivot(hip,belt);
         skin(hip,{},pants,{{-13,3,6},{-10,11,17},{-6,13.62f,19.78f},{2,14,19},
            {7,13.85f,17.81f},{10,11,15}},.79f,.41f);
+        m.root=origin;m.frame=yaw;
         cloth(hip,shoulders,10.75f,15.2f,shirt,1.16f,.54f);
         V mid=shoulders+V{-1.3f,0,-14};
-        armor(mid);tailoring(shoulders,hip);
+        pivot(shoulders,upper);
+        armor(mid);
+        V hips=hip-shoulders;
+        tailoring(shoulders,shoulders+V{hips.dot(upper.f),hips.dot(upper.r),hips.dot(upper.u)});
+        // Stitched yoke, rear drag handle and flexible hydration tube.
+        for(float s:{-1.f,1.f}){
+            m.bar(mid+V{-14,9*s,14},mid+V{-16,4*s,17},1.4f,1.7f,carbon);
+            for(int j=0;j<5;j++){
+                float side=s*(5.2f+j*1.57f);
+                m.bar(mid+V{-14.6f,side,13.1f},mid+V{-14.45f,side+.68f*s,13.2f},.23f,.18f,trim);
+            }
+        }
+        m.rod(mid+V{-16,-4,17},mid+V{-16,4,17},1.8f,web);
+        m.rod(mid+V{-16,-3,17.58f},mid+V{-16,3,17.58f},.55f,trim);
+        V last=mid+V{-16.2f,-12,7};
+        for(int j=1;j<=16;j++){
+            float t=j/16.f;
+            V next=mid+V{-16.2f+30*t,-12-4*std::sin(t*Tau*.5f),7+13*std::sin(t*Tau*.52f)};
+            m.rod(last,next,1.23f,j%3==1?web:rubber);last=next;
+        }
+        head(shoulders+V{5.65f,-.5f,6.65f});
+        pivot(hip,belt);
         skin(hip,{},edge,{{5,14.5f,18.59f},{5.25f,15.8f,19.54f},
              {11.37f,15.96f,19.52f},{12,15,18.8f}},.78f);
         for(int i=-3;i<=3;i++){
@@ -279,13 +310,13 @@ struct OperatorBody {
             pad(pouch+r.apply({-2.6f,0,2.7f}),2.82f,8.93f,4.41f,i%2?web:bag,r);
             m.tube(pouch+r.apply({-4,0,2.5f}),1.12f,.47f,metal,r.local(Axes::rotation(0,Tau/4)));
         }
-        head(shoulders+V{5.65f,-.5f,6.65f});
+        m.root=origin;m.frame=yaw;
         auto v=c.pose();
         for(float s:{-1.f,1.f}){
-            legs(s,hip+V{0,s*10.24f,0},direction);
+            legs(s,hip+belt.apply({0,s*10.24f,0}),direction);
             V handle=wristPoint(s<0);
             V wrist=toLocal(v.root+v.frame.apply(handle));
-            arms(s,shoulders+V{-2.46f*s,s*20.6f,-1.1f},wrist);
+            arms(s,shoulders+upper.apply({-2.46f*s,s*20.6f,-1.1f+1.47f*s*sway*std::cos(step)}),wrist);
         }
         m.root={};m.frame={};
     }

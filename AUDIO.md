@@ -1,5 +1,16 @@
 # Courtyard · sound credits
 
+## Version 2.50
+
+The S5 and R8 use distinct recordings from The Free Firearm Sound Library by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney. The source recordings are offered under CC0. The game uses edited, level-matched effects with short stereo reflections. The M4, AK and P9 slots keep the 2.40 mixes in each edition.
+
+[Original sound collection](https://opengameart.org/content/the-free-firearm-sound-library) · [Source credit and file digests](https://github.com/euuuuuuan/fatal-funnel-public/blob/main/CREDITS.md)
+
+| Game cue | Source file | SHA-256 |
+| --- | --- | --- |
+| S5 | smg_9mm.mp3 | e653d95a467177a0e6c8de2f2b682538889b5873bbb9dc06cfca5e99f6231d04 |
+| R8 | rifle_762.mp3 | fe6666832d7e4ae52bdb23565181a077e7afb763e9ca06ad24c18b4a58ff91a2 |
+
 ## Version 2.40
 
 The public build uses the 2.37 effect bank in its four rifle slots. The offline mixer accepts two stereo one-shot cues per rifle without sending recordings or private signing material to CI. The P9 and load recordings are unchanged. The local edition uses its supplied clips in the rifle slots.

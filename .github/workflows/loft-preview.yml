@@ -1,4 +1,4 @@
-name: AimLab 2.40 two arenas and six outfits
+name: AimLab 2.50 Pine Bay and 24 runners
 on:
   push:
     branches: [ue5-prototype]
@@ -30,16 +30,16 @@ jobs:
           STUDIO_KIT=1 bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimLabTrainer-v2.40-Studio
-          path: AndroidPreview/out/AimLabTrainer-v2.40-Studio.apk
+          name: AimLabTrainer-v2.50-Studio
+          path: AndroidPreview/out/AimLabTrainer-v2.50-Studio.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Studio-2.40-OfflineMixer
+          name: Studio-2.50-OfflineMixer
           path: AndroidPreview/out/mix-kit/
           if-no-files-found: error
       - name: Test the standard audio ARM64 package on a fresh Android 15 emulator
-        timeout-minutes: 14
+        timeout-minutes: 18
         run: |
           if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
             sudo setfacl -m "u:$(id -un):rw" /dev/kvm

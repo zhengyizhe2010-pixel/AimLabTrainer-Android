@@ -51,7 +51,7 @@ sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.40-Studio.apk
+apk=out/AimLabTrainer-v2.50-Studio.apk
 sha256sum "$apk"
 adb install "$apk"
 app=com.aimlab.trainer.studio
@@ -164,7 +164,7 @@ sleep 3
 take first-person
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
 sleep 3
-adb shell input tap "$((w/2+h*279/720))" "$((h*231/720))"
+adb shell input tap "$((w/2+h*145/720))" "$((h*231/720))"
 sleep 3
 take indoor-selected
 adb shell input tap "$((w/2+h*180/720))" "$((h*553/720))"
@@ -241,7 +241,7 @@ take right
 adb shell input tap "$((w*636/1000))" "$((h*913/1000))"
 sleep 1
 take loadout
-adb shell input tap "$((w/2+h*291/720))" "$((h*555/720))"
+adb shell input tap "$((w/2+h*337/720))" "$((h*401/720))"
 sleep 3
 take sidearm
 adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*30/1000))" "$((h*762/1000))" 1100
@@ -249,10 +249,38 @@ sleep 1
 take left
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
 sleep 3
-adb shell input tap "$((w/2-h*10/720))" "$((h*230/720))"
+adb shell input tap "$((w/2-h*65/720))" "$((h*230/720))"
 adb shell input tap "$((w/2+h*152/720))" "$((h*550/720))"
 sleep 6
 take back-to-yard
+adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
+sleep 2
+adb shell input tap "$((w/2+h*330/720))" "$((h*230/720))"
+adb shell input tap "$((w/2-h*305/720))" "$((h*551/720))"
+adb shell input tap "$((w/2-h*51/720))" "$((h*365/720))"
+sleep 3
+take bay-selected
+adb shell input tap "$((w/2+h*152/720))" "$((h*550/720))"
+sleep 7
+take bay
+for gear in 3 4; do
+    adb shell input tap "$((w*636/1000))" "$((h*913/1000))"
+    sleep 3
+    take "gear-menu-$gear"
+    adb shell input tap "$((w/2+h*362/720))" "$((h*(263+72*gear)/720))"
+    sleep 3
+    adb shell input tap "$fx_x" "$fx_y"
+    sleep 1
+    take "bay-gear-$gear"
+done
+adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*135/1000))" "$((h*583/1000))" 1850 &
+move_pid=$!
+sleep .7
+take bay-running
+wait "$move_pid"
+adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
+sleep 3
+take bay-modes
 # Inspect the selected-state fills in the actual captures. A system dialog
 # swallowing taps must fail the smoke test even if the activity stays alive.
 python3 - <<'PY'
@@ -267,7 +295,10 @@ def check(name, x, y, rgb, centered=False):
 for i,accent in enumerate(('ffb154','68f4e2','66c9ff','ff8858','c3e983','ef8efd')):
     check(('outfit','skin','look-2','look-3','look-4','look-5')[i],65,144+i*66,accent)
 for capture in ('indoor-selected','modes'):
-    check(capture,162,232,'65f3da',True)
+    check(capture,65,232,'65f3da',True)
+for capture in ('bay-selected','bay-modes'):
+    check(capture,257,232,'65f3da',True)
+check('gear-menu-4',324,478,'65f3da',True)
 PY
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
 if grep -E 'AimLab|com\.aimlab\.trainer\.studio' smoke/errors.txt; then exit 1; fi
