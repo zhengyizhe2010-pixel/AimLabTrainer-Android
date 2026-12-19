@@ -43,6 +43,9 @@ adb shell wm size
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# Noninteractive AVD. Fail on the app's actual crash and ANR records below,
+# independently of the system dialog policy or activity restarting.
+adb shell settings put global hide_error_dialogs 1
 # Let the fresh device settle before translating the ARM code and shaders.
 sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
@@ -53,12 +56,61 @@ sha256sum "$apk"
 adb install "$apk"
 app=com.aimlab.trainer.studio
 adb shell am start -W -n "$app/.RangeActivity"
+# Query the top window before sending gameplay commands. Wait only for named
+# emulator processes, never dismiss a game failure or change a physical device.
+focused_game() {
+    local front pos
+    for attempt in {1..7}; do
+        front="$(adb shell dumpsys window windows | grep 'mCurrentFocus=' || true)"
+        if [[ -z "$front" ]]; then front="$(adb shell dumpsys window | grep 'mCurrentFocus=' || true)"; fi
+        echo "Focus: $front"
+        if [[ "$front" == *"$app/"* && "$front" != *"Not Responding"* ]]; then
+            sleep 2
+            adb exec-out screencap -p >smoke/foreground.png
+            pos="$(python3 - <<'PY'
+from PIL import Image
+with Image.open('smoke/foreground.png') as image:
+    mid, unit = image.width/2, image.height/720
+    def resume_fill(dx):
+        rgb = image.getpixel((round(mid+dx*unit),round(570*unit)))[:3]
+        return max(abs(c-d) for c,d in zip(rgb,(255,99,86)))<14
+    if resume_fill(-400) and resume_fill(-74):
+        print(round(mid-215*unit), round(570*unit))
+PY
+)"
+            if [[ -n "$pos" ]]; then
+                echo "Resume from confirmed in-game pause"
+                adb shell input tap $pos
+                sleep 3
+            fi
+            return 0
+        fi
+        adb shell uiautomator dump /sdcard/loft-boot.xml >/dev/null 2>&1 || true
+        adb exec-out cat /sdcard/loft-boot.xml >smoke/focus.xml 2>/dev/null || true
+        pos="$(python3 - <<'PY'
+import xml.etree.ElementTree as ET, re
+try:
+    root=ET.parse('smoke/focus.xml')
+except ET.ParseError:
+    raise SystemExit
+texts={x.get('text','').replace("’","'"): x for x in root.iter('node')}
+if any(name+" isn't responding" in texts for name in ("Pixel Launcher","System UI","Process system","Launcher3")) and 'Wait' in texts:
+    x1,y1,x2,y2=map(int,re.findall(r'\d+', texts['Wait'].get('bounds')))
+    print((x1+x2)//2,(y1+y2)//2)
+PY
+)"
+        if [[ -n "$pos" ]]; then adb shell input tap $pos; fi
+        sleep 3
+    done
+    adb exec-out screencap -p >smoke/not-focused.png
+    return 1
+}
 wait_ready() {
     local app_pid
     app_pid=$(adb shell pidof "$app" | tr -d '\r')
     test -n "$app_pid"
     for k in {1..72}; do
-        if adb logcat -d --pid="$app_pid" -s AimLab:I | grep 'COURTYARD_READY'; then sleep 3; return 0; fi
+        if adb logcat -d --pid="$app_pid" -s AimLab:I | grep 'COURTYARD_READY'; then sleep 3; focused_game; return; fi
         adb shell pidof "$app" > /dev/null || return 1
         sleep 3
     done
@@ -70,20 +122,21 @@ take() {
     adb exec-out screencap -p > "smoke/$1.png"
     adb shell pidof "$app"
     adb logcat -b crash -d >smoke/crash.txt
-    ! grep -q "$app" smoke/crash.txt
+    adb logcat -b events -d -s am_crash:I am_anr:I >smoke/process-errors.txt
+    if grep -F "$app" smoke/crash.txt smoke/process-errors.txt; then return 1; fi
 }
 take range
 read -r w h < <(python3 -c 'import struct;print(*struct.unpack(">II",open("smoke/range.png","rb").read()[16:24]))')
 echo "Frame $w x $h"
 test "$w" -gt "$h"
 adb shell input tap "$((w*922/1000))" "$((h/4))"
-sleep 4
+sleep 3
 take player
 adb shell input tap "$((w*76/1000))" "$((h-70*h/720))"
-sleep 4
+sleep 3
 take outfit
 adb shell input tap "$((130*h/720))" "$((229*h/720))"
-sleep 4
+sleep 3
 take skin
 for look in 2 3 4 5; do
     adb shell input tap "$((130*h/720))" "$(((144+66*look)*h/720))"
@@ -91,12 +144,12 @@ for look in 2 3 4 5; do
     take "look-$look"
 done
 adb shell input swipe "$((w*32/100))" "$((h/2))" "$((w*544/1000))" "$((h/2))" 680
-sleep 4
+sleep 3
 take rotate
 adb shell input tap "$((w-110*h/720))" "$((h*53/720))"
-sleep 4
+sleep 3
 adb shell input tap "$((w*165/1000))" "$((h*246/1000))"
-sleep 4
+sleep 3
 take detached
 adb shell input tap "$((w-360*h/720))" "$((h*55/720))"
 sleep 6
@@ -105,12 +158,12 @@ adb shell input swipe "$((w-118*h/720))" "$((h-262*h/720))" "$((w-118*h/720))" "
 sleep 3
 take rise
 adb shell input tap "$((w-105*h/720))" "$((h*55/720))"
-sleep 4
+sleep 3
 adb shell input tap "$((w*839/1000))" "$((h/4))"
-sleep 4
+sleep 3
 take first-person
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
-sleep 4
+sleep 3
 adb shell input tap "$((w/2+h*279/720))" "$((h*231/720))"
 sleep 3
 take indoor-selected
@@ -123,21 +176,21 @@ take ak-studio
 adb shell input tap "$((w*839/1000))" "$((h/4))"
 sleep 1
 adb shell input tap "$((w*875/1000))" "$((h*679/1000))"
-sleep 4
+sleep 3
 take after-tap
 # Move the reticle off the first hit to see the mark on the target.
 adb shell input tap "$((w*923/1000))" "$((h*431/1000))"
-sleep 4
+sleep 3
 adb shell input swipe "$((w/2))" "$((h/2))" "$((w/2+h*23/720))" "$((h/2))" 400
-sleep 4
+sleep 3
 take bulletmark
 adb shell input tap "$((w*923/1000))" "$((h*431/1000))"
 sleep 1
 adb shell input tap "$((w-h*160/720))" "$((h*55/720))"
-sleep 4
+sleep 3
 take options
 adb shell input tap "$((w/2+h*211/720))" "$((h*575/720))"
-sleep 4
+sleep 3
 # Some system images ignore the setting above and show the navigation
 # tutorial on the second screen. Only dismiss the visible Android "Got it".
 adb shell uiautomator dump /sdcard/loft-nav.xml >/dev/null 2>&1 || true
@@ -150,7 +203,7 @@ adb shell input swipe "$((w*875/1000))" "$((h*679/1000))" "$((w*840/1000))" "$((
 sleep 1
 take dragged
 adb shell input tap "$((w/2+h*385/720))" "$((h*55/720))"
-sleep 4
+sleep 3
 take changed
 adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.RangeActivity"
@@ -158,7 +211,7 @@ wait_ready
 take reopened
 # A tap at the saved position should score even after process death.
 adb shell input tap "$((w*840/1000))" "$((h*540/1000))"
-sleep 4
+sleep 3
 take second-hit
 # Exercise the complete visual effects path including overlapping shots.
 fx_x=$((w*840/1000))
@@ -172,12 +225,12 @@ take effects
 wait "$hold"
 sleep 1
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
-sleep 4
+sleep 3
 take modes
 adb shell input tap "$((w/2-h*298/720))" "$((h*347/720))"
 adb shell input tap "$((w/2+h*141/720))" "$((h*365/720))"
 adb shell input tap "$((w/2+h*161/720))" "$((h*550/720))"
-sleep 4
+sleep 3
 take moving
 sleep 1
 take later
@@ -189,13 +242,13 @@ adb shell input tap "$((w*636/1000))" "$((h*913/1000))"
 sleep 1
 take loadout
 adb shell input tap "$((w/2+h*291/720))" "$((h*555/720))"
-sleep 4
+sleep 3
 take sidearm
 adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*30/1000))" "$((h*762/1000))" 1100
 sleep 1
 take left
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
-sleep 4
+sleep 3
 adb shell input tap "$((w/2-h*10/720))" "$((h*230/720))"
 adb shell input tap "$((w/2+h*152/720))" "$((h*550/720))"
 sleep 6
@@ -217,4 +270,4 @@ for capture in ('indoor-selected','modes'):
     check(capture,162,232,'65f3da',True)
 PY
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
-if grep -E 'AimLab|FATAL EXCEPTION' smoke/errors.txt; then exit 1; fi
+if grep -E 'AimLab|com\.aimlab\.trainer\.studio' smoke/errors.txt; then exit 1; fi
