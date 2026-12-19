@@ -51,7 +51,7 @@ sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.50-Studio.apk
+apk=out/AimLabTrainer-v2.60-Studio.apk
 sha256sum "$apk"
 adb install "$apk"
 app=com.aimlab.trainer.studio
@@ -129,6 +129,99 @@ take range
 read -r w h < <(python3 -c 'import struct;print(*struct.unpack(">II",open("smoke/range.png","rb").read()[16:24]))')
 echo "Frame $w x $h"
 test "$w" -gt "$h"
+# Use the release-specific route by default. EXTENDED=1 also supports the
+# longer full wardrobe, layout drag and legacy-map test route below.
+if [[ "${EXTENDED:-0}" == 0 ]]; then
+    selected() {
+        for retry in {1..6}; do
+            sleep 2
+            take "$1"
+            if python3 - "$@" <<'PY'
+import sys
+from PIL import Image
+name, x, y, color, origin = sys.argv[1:]
+with Image.open('smoke/'+name+'.png') as im:
+    scale = im.height/720
+    px = round(int(x)*scale+(im.width/2 if origin=='mid' else 0))
+    rgb = im.getpixel((px,round(int(y)*scale)))[:3]
+    print(name, rgb)
+    sys.exit(int(max(abs(a-b) for a,b in zip(rgb,bytes.fromhex(color)))>=20))
+PY
+            then return 0; fi
+        done
+        return 1
+    }
+    tap() { adb shell input tap "$1" "$2"; }
+    armory() { tap "$((w*636/1000))" "$((h*913/1000))"; }
+    tap "$((w*922/1000))" "$((h/4))"
+    selected player 65 144 ffb154 left
+    tap "$((130*h/720))" "$((408*h/720))"
+    selected green 65 408 c3e983 left
+    tap "$((w-110*h/720))" "$((h*53/720))"
+    sleep 3
+    tap "$((w-243*h/720))" "$((55*h/720))"
+    sleep 3
+    tap "$((w/2+331*h/720))" "$((231*h/720))"
+    selected town 257 232 65f3da mid
+    tap "$((w/2+180*h/720))" "$((550*h/720))"
+    sleep 6
+    take village
+    tap "$((w*165/1000))" "$((h*246/1000))"
+    sleep 4
+    take flight1
+    sleep 5
+    take flight2
+    python3 - <<'PY'
+from PIL import Image,ImageChops
+a,b=[Image.open('smoke/flight%d.png'%i).convert('RGB') for i in (1,2)]
+w,h=a.size
+diff=ImageChops.difference(a,b).crop((int(w*.2),int(h*.27),int(w*.8),int(h*.73)))
+count=sum(diff.convert('L').histogram()[20:])
+print('Free camera changed pixels',count)
+assert count>60, 'Moving characters expected in a stationary view'
+PY
+    tap "$((w-105*h/720))" "$((55*h/720))"
+    sleep 3
+    armory
+    selected start-loadout 320 254 65f3da mid
+    for gear in 5 6; do
+        y=$(((254+52*gear)*h/720))
+        tap "$((w/2+337*h/720))" "$y"
+        sleep 3
+        tap "$((w*875/1000))" "$((h*679/1000))"
+        sleep 3
+        take "action-$gear"
+        armory
+        selected "selected-$gear" 320 "$((254+52*gear))" 65f3da mid
+    done
+    tap "$((w/2+337*h/720))" "$y"
+    sleep 3
+    adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*135/1000))" "$((h*528/1000))" 1950 &
+    moving=$!
+    sleep 1
+    take run
+    wait "$moving"
+    x=$((w*808/1000))
+    y=$((h*876/1000))
+    tap "$x" "$y"
+    sleep 3
+    take low
+    tap "$x" "$y"
+    sleep 3
+    adb shell "input tap $x $y; input tap $x $y"
+    take slide-input
+    sleep 3
+    take back-up
+    adb shell am force-stop "$app"
+    adb shell am start -W -n "$app/.RangeActivity"
+    wait_ready
+    take restart
+    armory
+    selected saved-loadout 320 566 65f3da mid
+    adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
+    if grep -E 'AimLab|com\.aimlab\.trainer\.studio' smoke/errors.txt; then exit 1; fi
+    exit 0
+fi
 adb shell input tap "$((w*922/1000))" "$((h/4))"
 sleep 3
 take player
@@ -209,7 +302,7 @@ adb shell am force-stop "$app"
 adb shell am start -W -n "$app/.RangeActivity"
 wait_ready
 take reopened
-# A tap at the saved position should score even after process death.
+# A tap at the saved position in the extended suite should score even after process death.
 adb shell input tap "$((w*840/1000))" "$((h*540/1000))"
 sleep 3
 take second-hit
@@ -241,7 +334,7 @@ take right
 adb shell input tap "$((w*636/1000))" "$((h*913/1000))"
 sleep 1
 take loadout
-adb shell input tap "$((w/2+h*337/720))" "$((h*401/720))"
+adb shell input tap "$((w/2+h*337/720))" "$((h*358/720))"
 sleep 3
 take sidearm
 adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*30/1000))" "$((h*762/1000))" 1100
@@ -267,7 +360,7 @@ for gear in 3 4; do
     adb shell input tap "$((w*636/1000))" "$((h*913/1000))"
     sleep 3
     take "gear-menu-$gear"
-    adb shell input tap "$((w/2+h*362/720))" "$((h*(263+72*gear)/720))"
+    adb shell input tap "$((w/2+h*362/720))" "$((h*(254+52*gear)/720))"
     sleep 3
     adb shell input tap "$fx_x" "$fx_y"
     sleep 1
@@ -303,7 +396,7 @@ for capture in ('indoor-selected','modes'):
     check(capture,65,232,'65f3da',True)
 for capture in ('bay-selected','bay-modes'):
     check(capture,257,232,'65f3da',True)
-check('gear-menu-4',324,478,'65f3da',True)
+check('gear-menu-4',324,410,'65f3da',True)
 check('bay-wardrobe',65,474,'ef8efd')
 PY
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt

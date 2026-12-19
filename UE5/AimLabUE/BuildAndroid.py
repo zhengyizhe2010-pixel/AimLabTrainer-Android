@@ -19,7 +19,7 @@ def run():
     info = json.loads(project.read_text(encoding="utf-8"))
     expected = info["EngineAssociation"]
     config = (root / "Config/DefaultEngine.ini").read_text(encoding="utf-8").splitlines()
-    required = ("PackageName=com.aimlab.trainer.ue5", "StoreVersion=251", "VersionDisplayName=2.50",
+    required = ("PackageName=com.aimlab.trainer.ue5", "StoreVersion=260", "VersionDisplayName=2.60",
                 "bPackageDataInsideApk=True", "bBuildForArm64=True", "GameDefaultMap=/Engine/Maps/Entry")
     for setting in required:
         if setting not in config:

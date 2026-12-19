@@ -35,7 +35,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     private static native void dispose(long handle);
     private static native boolean initGL(long handle, ByteBuffer pixels, int[] codepoints, float[] advances,android.content.res.AssetManager assets);
     private static native void resizeGL(long handle, int w, int h);
-    private static native void input(long handle, int id, int event, float u, float v);
+    private static native void input(long handle, int id, int event, float u, float v, long eventMs);
     private static native int drawFrame(long handle, float delta);
     private static native byte[] changes(long handle);
 
@@ -55,7 +55,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     }
     private SharedPreferences prefs;
     private SoundPool audio;
-    private final int[] effects = new int[12];
+    private final int[] effects = new int[14];
     private int m4Take,akTake;
     private long game;
     private long previous;
@@ -91,7 +91,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         view.setOnTouchListener((v,e) -> {
             int action = e.getActionMasked();
             if (action == MotionEvent.ACTION_CANCEL) {
-                view.queueEvent(() -> input(game,0,3,0,0));
+                view.queueEvent(() -> input(game,0,3,0,0,0));
                 return true;
             }
             int event;
@@ -104,7 +104,8 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
                 int id = e.getPointerId(i);
                 float x = e.getX(i) / Math.max(1, v.getWidth());
                 float y = e.getY(i) / Math.max(1, v.getHeight());
-                view.queueEvent(() -> input(game,id,event,x,y));
+                long stamp=e.getEventTime();
+                view.queueEvent(() -> input(game,id,event,x,y,stamp));
             }
             return true;
         });
@@ -115,7 +116,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         loading.setGravity(Gravity.CENTER);
         loading.setBackgroundColor(0xff0e1d28);
         loading.setClickable(true);
-        loadingLine("A I M L A B     /     2.50",15,0xff6cede0);
+        loadingLine("A I M L A B     /     2.60",15,0xff6cede0);
         loadingLine("松湾靶场",32,0xfff9f7ee);
         loadingLine("正在载入场景…",15,0xffb9c9d0);
         stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
@@ -131,9 +132,9 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     @Override public void onWindowFocusChanged(boolean focused){
         super.onWindowFocusChanged(focused);
         if (focused) fullscreen();
-        else if (view != null && running) view.queueEvent(() -> input(game,0,4,0,0));
+        else if (view != null && running) view.queueEvent(() -> input(game,0,4,0,0,0));
     }
-    @Override public void onBackPressed() { view.queueEvent(() -> input(game,0,5,0,0)); }
+    @Override public void onBackPressed() { view.queueEvent(() -> input(game,0,5,0,0,0)); }
     @Override protected void onResume() {
         super.onResume(); running = true; due = 0; appliedRate = 0;
         view.onResume();
@@ -146,7 +147,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     @Override protected void onPause() {
         running = false;
         Choreographer.getInstance().removeFrameCallback(this);
-        view.queueEvent(() -> { input(game,0,4,0,0); save(); previous=0; });
+        view.queueEvent(() -> { input(game,0,4,0,0,0); save(); previous=0; });
         view.onPause();
         super.onPause();
     }

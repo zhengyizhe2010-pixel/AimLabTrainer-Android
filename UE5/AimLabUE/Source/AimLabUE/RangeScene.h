@@ -321,30 +321,7 @@ struct Scene {
         }
         box({0,0,0},{11800,11800,11800},Sky|0x9fc3d9);
     }
-    void impressions(const Course& c){
-        for(int i=0;i<c.count;i++){
-            const auto& scar=c.scars[i];
-            V point=scar.at;
-            if(scar.target>=0){
-                const Marker& mark=c.marks[scar.target];
-                if(!mark.visible && (c.mode==Reflex || mark.down<.25f))continue;
-                point=mark.p+scar.at;
-            }
-            Axes a=normalAxes(scar.normal);
-            float w=scar.width;
-            uint32_t edge=scar.target>=0?0xefd6ab:scar.material==2?0x935037:0x998677;
-            float lift=.64f+float(i%5)*.072f;
-            tube(point+scar.normal*lift,w*1.27f,.19f,edge,a);
-            tube(point+scar.normal*(lift+.16f),w,.17f,Ash|0x291c15,a);
-            tube(point+scar.normal*(lift+.28f),w*.56f,.16f,0x0f0e0c,a);
-            for(int k=0;k<3;k++){
-                float phase=i*4.71f+k*2.15f;
-                V d=a.f*std::cos(phase)+a.r*std::sin(phase);
-                box(point+d*(w*.58f)+scar.normal*(lift+.19f),
-                    {w*(k==0?.58f:.27f),w*.13f,.16f},0x493325,a.local(Axes::rotation(phase)));
-            }
-        }
-    }
+    #include "RangeImpacts.inl"
     void targets(const Course& c){
         triangles.clear();solids.clear();
         root={};frame={};
@@ -474,6 +451,8 @@ struct Scene {
                 solids[i].p=solids[i].p-frame.f*(recoil*1.9f);
             }
             bolt(3,-2.05f,-1.12f,.73f);
+        }else if(c.cfg.gear>=5){
+            #include "RangeKit.inl"
         }else if(c.cfg.gear>=3){
             bool compact=c.cfg.gear==3;
             uint32_t coat=Steel|(compact?0x305e63:0xa88356),accent=c.gun().accent;

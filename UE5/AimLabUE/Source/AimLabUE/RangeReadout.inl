@@ -61,8 +61,8 @@
                 }
             }
         }
-        // A surface icon stays visible after the muzzle effect and follows
-        // the most recent mark on a moving plate. No icon for open sky.
+        // Brief offset ticks leave the centre of the actual chip uncovered on
+        // moving plates and world surfaces.
         if(shots&&lastFX().material>=0){
             auto& shot=lastFX();float age=visualTime-shot.birth;
             V p=shot.impact;
@@ -71,13 +71,13 @@
                 if(scar.target>=0)p=marks[scar.target].p+scar.at;
             }
             float x=0,y=0;
-            if(age<.85f&&project(p,x,y)){
-                float opacity=cap((.85f-age)*4,0,1);
-                float size=8+std::max(0.f,1-age*7)*7;
-                ring(x,y,size,3.6f,Ink,opacity);
-                ring(x,y,size,1.7f,shot.plate?0xffd282:Cloud,opacity);
-                ring(x,y,2,3,0x201b1b,opacity);
-                for(int i:{-1,1})line(x+i*size*.6f,y-i*size*.6f,x+i*size*1.28f,y-i*size*1.28f,1.8f,Cloud,opacity);
+            if(age<.29f&&project(p,x,y)){
+                float opacity=cap((.29f-age)*5.6f,0,1);
+                float size=10+11*age;
+                for(int i:{-1,1}){
+                    line(x+i*size,y-i*size*.62f,x+i*(size+6),y-i*(size*.62f+4),3.8f,Ink,opacity);
+                    line(x+i*size,y-i*size*.62f,x+i*(size+6),y-i*(size*.62f+4),1.85f,shot.plate?0xffd282:Cloud,opacity);
+                }
             }
         }
         for(int j=0;j<10 && j<receipts;j++){
@@ -110,15 +110,15 @@
         text(left+7,y+115,17,labels[0],Mist,0);
         for(int k=0;k<8;k++)text(left+266+k*60,y+115,16,labels[k+1],k>4?0xffc179:Mist);
         for(int i=0;i<equipmentCount;i++){
-            float top=y+136+72*i;
+            float top=y+135+52*i;
             const auto& g=device(i);bool chosen=cfg.gear==i;
-            rect(left,top,856,64,chosen?0x245451:Slate,.94f);
-            rect(left,top,5,64,g.accent);
-            text(left+19,top+21,21,g.name,Cloud,0);
-            text(left+19,top+46,15,std::string(g.held?"连发   ":"单发   ")+num(g.cells)+" 发",Mist,0);
-            for(int j=0;j<8;j++)text(left+266+60*j,top+32,20,num(pointsFor(i,j)),j>4?0xffce8e:Cloud);
-            tile(left+737,top+10,107,44,chosen?"使用中":"选用",GearAt+i,chosen,18);
-            hot(left,top,856,64,GearAt+i);
+            rect(left,top,856,48,chosen?0x245451:Slate,.94f);
+            rect(left,top,5,48,g.accent);
+            text(left+19,top+14,18,g.name,Cloud,0);
+            text(left+19,top+35,14,std::string(i==5?"三连发   ":g.held?"连发   ":"单发   ")+num(g.cells)+" 发",Mist,0);
+            for(int j=0;j<8;j++)text(left+266+60*j,top+24,19,num(pointsFor(i,j)),j>4?0xffce8e:Cloud);
+            tile(left+737,top+5,107,38,chosen?"使用中":"选用",GearAt+i,chosen,18);
+            hot(left,top,856,48,GearAt+i);
         }
         text(left+4,y+518,16,"每次命中的基础扣血值     /     人机 100 HP     /     圆靶单独计分",Mint,0);
         text(left+855,y+518,14,"音效  elevenlabs.io  +  CC0",Mist,2);

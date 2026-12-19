@@ -29,7 +29,7 @@ def mix_court(cue, frames, click):
         direct[j]=v+.235*(v-body)+low*(.27 if cue==6 else .12)
         walls[j]=body-.49*low
     # Soft mechanical movement after the initial transient, from the reload cue.
-    offset={0:64,6:91,7:73,10:49,11:109}[cue]*24
+    offset={0:64,6:91,7:73,10:49,11:109,12:37,13:86}[cue]*24
     for j in range(24*88):
         direct[offset+j]+=(click[j+24*53]-click[j+24*52])*.116*min(j/65,1,(24*88-j)/420)
     channels=[]
@@ -99,3 +99,19 @@ for i,clip in enumerate(bonus,10):
     frames=base64.b64decode("".join(re.findall(r'"([^"]+)"',clip)),validate=True)
     assert len(frames)==21600
     save(i,mix_court(i,frames,pcm(reloadBytes)),2)
+    # B3 is a shorter, brighter cut. L6 has a slower, layered chamber tail.
+    source_pcm=pcm(frames)
+    speed=1.146 if i==10 else .862
+    cut=bytearray()
+    low=0
+    for n in range(int((len(source_pcm)-1)/speed)):
+        t=n*speed
+        j=int(t)
+        dry=source_pcm[j]+(source_pcm[j+1]-source_pcm[j])*(t-j)
+        low+=.205*(dry-low)
+        if i==10:
+            sample=(dry-.44*low)*math.exp(-n/3800)
+        else:
+            sample=dry*.62+low*.54+(.22*source_pcm[j-514] if j>=514 else 0)
+        cut.extend(struct.pack('<h',int(max(-1,min(1,sample))*30600)))
+    save(i+2,mix_court(i+2,cut,pcm(reloadBytes)),2)

@@ -59,11 +59,11 @@ extern "C" JNIEXPORT jboolean JNICALL LOFT(initGL)(JNIEnv* env,jclass,jlong h,jo
 extern "C" JNIEXPORT void JNICALL LOFT(resizeGL)(JNIEnv*,jclass,jlong h,jint w,jint height){
     auto& state=session(h);state.ui.resize(w,height);if(state.gl)state.gl->size(w,height);
 }
-extern "C" JNIEXPORT void JNICALL LOFT(input)(JNIEnv*,jclass,jlong h,jint id,jint type,jfloat u,jfloat v){
+extern "C" JNIEXPORT void JNICALL LOFT(input)(JNIEnv*,jclass,jlong h,jint id,jint type,jfloat u,jfloat v,jlong eventMs){
     UI& game=session(h).ui;
     if(type==4)game.background();
     else if(type==5)game.back();
-    else game.touch(id,type,u*game.width*game.unit,v*game.height*game.unit);
+    else game.touch(id,type,u*game.width*game.unit,v*game.height*game.unit,eventMs*.001);
 }
 extern "C" JNIEXPORT jint JNICALL LOFT(drawFrame)(JNIEnv*,jclass,jlong h,jfloat delta){
     auto& s=session(h);UI& game=s.ui;

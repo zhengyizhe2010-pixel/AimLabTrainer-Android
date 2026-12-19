@@ -107,9 +107,9 @@
             // Overlapping shoulder shells with bound edges, seals and a unit stripe.
             V p=shoulders+V{-s*2.35f,s*20.75f,1.2f};
             Axes angle=Axes::rotation(-s*.15f,.06f,-s*.17f);
-            pad(p,19.51f,15.75f,12.8f,edge,angle);
-            pad(p+V{.64f,1.23f*s,2.17f},19.56f,14.7f,10.77f,id==2?shirt:helmet,angle);
-            pad(p+V{.32f,5.78f*s,3.84f},13.25f,4.52f,6.7f,web,angle);
+            pad(p,18.85f,14.3f,11.55f,edge,angle);
+            pad(p+V{.64f,1.23f*s,2.17f},18.6f,13.1f,9.69f,id==2?shirt:helmet,angle);
+            pad(p+V{.32f,5.78f*s,3.84f},12.85f,3.82f,5.6f,web,angle);
             m.rod(p+V{-7.6f,8.56f*s,2.12f},p+V{6.24f,8.48f*s,2.41f},.93f,a);
             for(int j=0;j<3;j++){
                 V q=chest+V{2.72f,(2.37f+j*2.65f)*s,.38f};

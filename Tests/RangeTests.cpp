@@ -70,7 +70,7 @@ int main(){
     android.touch(0,0,210,548);android.touch(0,1,374,548);android.advance(.25f);
     assert(android.pos.y>30);android.touch(0,2,0,0);
     tap(992,657);assert(android.screen==Loadout);
-    tap(1100,400);assert(android.screen==Live && android.cfg.gear==2);
+    tap(1100,358);assert(android.screen==Live && android.cfg.gear==2);
     float afterRight=android.pos.y;
     android.touch(0,0,210,548);android.touch(0,1,46,548);android.advance(.25f);
     assert(android.pos.y<afterRight);android.touch(0,2,0,0);
@@ -89,18 +89,29 @@ int main(){
     assert(proof.hits==1 && proof.count==1 && proof.scars[0].target==2);
     Scene traces;
     traces.impressions(proof);
-    assert(traces.solids.size()==6); // Instant, visible bullet impression during the hit flash.
-    traces.solids.clear();
+    assert(traces.solids.empty()&&traces.triangles.size()>=17*4*3);
+    auto cutShape=traces.triangles;
+    traces.triangles.clear();
     for(int i=0;i<45;++i)proof.advance(.02f);
     traces.impressions(proof);
-    assert(traces.solids.size()==6);
-    auto hitPosition=traces.solids.front().p;
+    assert(traces.triangles.size()==cutShape.size());
+    float lo=1e3f,hi=0;int edges=0;
+    for(size_t j=0;j<cutShape.size();j++){
+        V diff=traces.triangles[j].p-cutShape[j].p;
+        assert(diff.dot(diff)<.0001f);
+        if(cutShape[j].tint==(Ash|0x181418)&&cutShape[j].n.x<-.9999f){
+            V radius=cutShape[j].p-cutShape[0].p;float q=radius.dot(radius);
+            if(q>.05f){lo=std::min(q,lo);hi=std::max(q,hi);++edges;}
+        }
+    }
+    assert(edges>15&&hi>1.75f*lo);
+    auto hitPosition=traces.triangles.front().p;
     proof.pos.y+=205;
-    traces.solids.clear();traces.impressions(proof);
-    assert(traces.solids.front().p.y==hitPosition.y);
+    traces.triangles.clear();traces.impressions(proof);
+    assert(traces.triangles.front().p.y==hitPosition.y);
     proof.marks[2].p.y+=40;
-    traces.solids.clear();traces.impressions(proof);
-    assert(traces.solids.front().p.y==hitPosition.y+40);
+    traces.triangles.clear();traces.impressions(proof);
+    assert(traces.triangles.front().p.y==hitPosition.y+40);
     proof.start(Still,0);
     proof.pitch=-.5f;proof.emitPulse();
     assert(!proof.hits && proof.count==1 && proof.scars[0].target==-1 && proof.scars[0].normal.z>.99f);
@@ -284,7 +295,7 @@ int main(){
     bad=twin.cfg;bad.skinId=6;assert(!cold.restore(&bad,sizeof bad));
     twin.back();twin.act(FlyOver);assert(twin.eye().z<500&&twin.eye().z>300);twin.back();
     hitUI(1318,55);hitUI(724,230);hitUI(936,550);assert(twin.cfg.site==0&&twin.walls.empty());
-    std::puts("Two scenes, isolated records, 6 outfits, 5 weapon views and save validation passed");
+    std::puts("Two scenes, isolated records, 6 outfits, 7 weapon views and save validation passed");
     // Keep the layout, selected outfit, scores and sound settings stored by 2.40.
     UI oldSave;oldSave.cfg.best[2][1]=1099;oldSave.cfg.insideBest[3][0]=435;
     oldSave.cfg.skinId=4;oldSave.cfg.layouts[1].key[Pulse].x=.55f;
@@ -303,7 +314,8 @@ int main(){
     v.pitch=v.kick=v.wait=0;v.emitPulse();
     assert(v.knockouts==1&&v.notices[1].hp==0&&v.notices[1].damage==48);
     V oldLocation=v.crowd[0].p;
-    v.launchFlight();v.advance(.2f);assert(v.crowd[0].hp==0);v.back();
+    float frozenClock=v.clock;
+    v.launchFlight();v.advance(.2f);assert(v.crowd[0].hp==0);
     for(int n=0;n<240;n++)v.advance(1.f/120);
     assert(v.crowd[0].hp==100&&(v.crowd[0].p-oldLocation).dot(v.crowd[0].p-oldLocation)>405*405);
     bool air[botCount]={},run[botCount]={};
@@ -333,6 +345,8 @@ int main(){
             assert(game.notices[0].damage==pointsFor(g,InnerRing+ring));
         }
     }
+    assert(v.screen==Flight&&v.clock==frozenClock);v.back();
+    assert(v.screen==Live&&v.clock==frozenClock);
     v.start(Still,0);v.cfg.third=0;v.setWorld({Solid{{280,0,150},{50,225,300},{},Brick,false,false}});
     v.emitPulse();assert(v.count==1&&v.scars[0].target==-1&&!v.hits&&v.crowd[0].hp==100);
     v.start(Still,0);v.forward=1;v.right=.3f;v.advance(.22f);
@@ -340,9 +354,42 @@ int main(){
     assert(oldPose.f.dot(v.upperBody().f)<.999f&&(oldChest-v.chest()).dot(oldChest-v.chest())>500);
     v.act(ChooseGear);
     for(int g=0;g<equipmentCount;g++){
-        v.open(Loadout);v.touch(2,0,1112,263+72*g);v.touch(2,2,0,0);
+        v.open(Loadout);v.touch(2,0,1112,254+52*g);v.touch(2,2,0,0);
         assert(v.screen==Live&&v.cfg.gear==g);
     }
     std::puts("Pine Bay 24 runners, five damage regions, three plate rings, respawn, cover, animation and 2.40 profile migration passed");
+    UI action;action.resize(1560,720);action.cfg.site=2;action.start(Mixed,0);
+    auto dashStick=action.area(Stick),key=action.area(Duck);
+    auto stance=[&](double stamp){
+        action.touch(3,0,key.x,key.y,stamp);action.touch(3,2,key.x,key.y,stamp+.045);
+    };
+    action.touch(1,0,dashStick.x,dashStick.y);
+    action.touch(1,1,dashStick.x,dashStick.y-.67f*dashStick.r);
+    action.advance(.24f);assert(!action.sprinting&&action.velocity.x>355);
+    action.touch(1,1,dashStick.x,dashStick.y-dashStick.r);
+    action.advance(.2f);assert(action.sprinting&&action.velocity.x>590);
+    stance(4.00);action.advance(.11f);assert(action.duck&&!action.sprinting&&!action.sliding());
+    stance(4.321);assert(!action.duck&&!action.sliding());
+    stance(4.73);action.advance(.16f);stance(5.05);assert(action.sliding()&&!action.duck);
+    float at=action.pos.x;
+    action.advance(.18f);assert(action.head().z<94&&action.pos.x>at+116);
+    action.touch(1,2,0,0);assert(!action.sprintStick);
+    for(int i=0;i<6;i++)action.advance(.2f);
+    assert(!action.sliding()&&action.slideMix<.01f&&action.head().z>161.f);
+    action.pos={540,-787,0};action.yaw=-Tau*.25f;
+    stance(6.7);stance(6.95);action.advance(.25f);
+    assert(passable(action.pos)&&!action.sliding());
+    action.start(Mixed,0);stance(7);action.act(FlyStart);action.back();stance(7.16);
+    assert(!action.sliding());
+    action.cfg.gear=5;action.start(Still,0);action.emitPulse();
+    action.advance(.23f);assert(action.shots==3&&action.salvo==0&&action.cells==21);
+    action.advance(.25f);action.advance(.04f);action.emitPulse();action.reload();action.advance(.2f);
+    assert(action.shots==4&&action.salvo==0);
+    action.start(Mixed,0);action.cells=2;action.emitPulse();action.advance(.24f);
+    assert(action.shots==2&&action.salvo==0&&action.refill>0);
+    action.start(Mixed,0);action.emitPulse();action.switchTo(6);
+    action.advance(.25f);assert(action.shots==1&&action.cells==45&&action.gun().held);
+    action.firing=true;action.advance(.24f);assert(action.shots==3);
+    std::puts("Sprint, crouch, timestamped slide, wall collision, active flight, B3, L6 and jagged impacts passed");
     std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

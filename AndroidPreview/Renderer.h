@@ -143,6 +143,7 @@ uniform int externalView,indoor,gearId,village;
 uniform vec3 itemOrigin,itemAlong,itemUp;
 uniform highp sampler2DArray surfaces;
 uniform highp sampler2D sunDepth;
+uniform highp sampler2D motionDepth;
 out vec4 frag;
 float hash(vec2 p){
  vec3 a=fract(p.xyx*vec3(.1031,.11369,.13787));
@@ -156,6 +157,19 @@ float noise(vec2 p){
 }
 float fbm(vec2 p){
  return noise(p)*.53+noise(p*2.12)*.29+noise(p*4.28)*.13+noise(p*9.32)*.05;
+}
+float movingShadow(){
+ if(quality==0||kind!=0||P.z>269.||indoor==1)return 1.;
+ vec3 q=shadowPosition;
+ if(any(greaterThan(abs(q.xy-.5),vec2(.498))))return 1.;
+ vec2 coord=q.xy*1536.-.5,f=fract(coord);
+ vec2 p=(floor(coord)+.5)/1536.;
+ float a=q.z-.00043;
+ float x=step(a,texture(motionDepth,p).r);
+ float y=step(a,texture(motionDepth,p+vec2(1.,0.)/1536.).r);
+ float z=step(a,texture(motionDepth,p+vec2(0.,1.)/1536.).r);
+ float w=step(a,texture(motionDepth,p+vec2(1.)/1536.).r);
+ return mix(mix(x,y,f.x),mix(z,w,f.x),f.y);
 }
 float shadow(float ndl){
  if(shadowPass!=0 || kind>=2)return 1.;
@@ -193,7 +207,8 @@ void main(){
  if(material==14){frag=vec4(atmosphere(-V),1.);return;}
  vec3 L=normalize(vec3(-.79,-.91,1.26));
  float nl=clamp(dot(n,L),0.,1.);
- float vis=shadow(nl);
+ float motion=movingShadow();
+ float vis=min(shadow(nl),motion);
  bool hand=kind>=2;
  vec3 base=C;
  float shade=1.;
@@ -369,7 +384,7 @@ void main(){
  float up=clamp(.55+.45*n.z,0.,1.);
  vec3 skyLight=mix(vec3(.373,.359,.362),vec3(.807,.872,.935),up);
  vec3 sunlight=vec3(.67,.592,.488)*nl*vis;
- float ao=1.;
+ float ao=mix(.64,1.,motion);
  if(!hand){
     if(P.z<6.){
        if(externalView==1){
@@ -379,10 +394,10 @@ void main(){
           vec2 delta=bodyUV-shadowDir*along;
           float dist=length(delta);
           float foot=1.-smoothstep(9.,51.,length(bodyUV));
-          float castShade=1.-smoothstep(15.,28.,dist);
+          float castShade=(quality==0||indoor==1)?1.-smoothstep(15.,28.,dist):0.;
           ao*=1.-.48*foot-.29*castShade;
        }
-       for(int i=0;i<5;i++){
+       if(village==0)for(int i=0;i<5;i++){
           vec2 centre=vec2(930.+float((i+1)%3)*162.,float(i-2)*289.);
           vec2 d=(P.xy-centre)*vec2(.013,.014);
           ao*=1.-.47*max(0.,1.-dot(d,d));
@@ -551,7 +566,23 @@ struct Renderer {
             glActiveTexture(GL_TEXTURE0);
             if(sx&&sy)glViewport(0,0,sx,sy);
     }
-    GLuint sunTex=0,sunFbo=0;
+    // Dynamic silhouettes use a smaller separate depth map. Re-baking the
+    // buildings on every frame is deliberately avoided on mobile GPUs.
+    GLuint sunTex=0,sunFbo=0,motionTex=0,motionFbo=0;
+    void castMoving(const UI& ui){
+        if(!ui.cfg.quality||currentSite==1)return;
+        glActiveTexture(GL_TEXTURE0+3);glBindTexture(GL_TEXTURE_2D,0);
+        glBindFramebuffer(GL_FRAMEBUFFER,motionFbo);
+        glViewport(0,0,1536,1536);glClear(GL_DEPTH_BUFFER_BIT);
+        glUniform1i(glGetUniformLocation(world,"shadowPass"),1);
+        glUniform1i(glGetUniformLocation(world,"kind"),1);
+        targets.render();
+        if(ui.thirdPerson()){actor.render();weapon.render();}
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        glBindTexture(GL_TEXTURE_2D,motionTex);glActiveTexture(GL_TEXTURE0);
+        glUniform1i(glGetUniformLocation(world,"shadowPass"),0);
+        glViewport(0,0,sx,sy);
+    }
     GLuint world=0,flat=0,atlas=0,pixels=0,overlay=0;
     int sx=0,sy=0;
     std::string error;
@@ -597,12 +628,22 @@ struct Renderer {
         glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,sunTex,0);
         GLenum empty=GL_NONE;glDrawBuffers(1,&empty);glReadBuffer(GL_NONE);
         if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)error+="No depth texture";
+        glGenFramebuffers(1,&motionFbo);glBindFramebuffer(GL_FRAMEBUFFER,motionFbo);
+        glGenTextures(1,&motionTex);glBindTexture(GL_TEXTURE_2D,motionTex);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,1536,1536,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,motionTex,0);
+        glDrawBuffers(1,&empty);glReadBuffer(GL_NONE);
+        if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)error+="No motion depth";
         glBindTexture(GL_TEXTURE_2D,atlas);
         glViewport(0,0,2048,2048);glEnable(GL_DEPTH_TEST);glClear(GL_DEPTH_BUFFER_BIT);
         glUseProgram(world);glUniform1i(glGetUniformLocation(world,"surfaces"),2);
         glBindFramebuffer(GL_FRAMEBUFFER,0);
         glUniform1i(glGetUniformLocation(world,"shadowPass"),0);
         glUniform1i(glGetUniformLocation(world,"sunDepth"),1);
+        glUniform1i(glGetUniformLocation(world,"motionDepth"),3);
+        glActiveTexture(GL_TEXTURE0+3);glBindTexture(GL_TEXTURE_2D,motionTex);
         glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,sunTex);glActiveTexture(GL_TEXTURE0);
         hud.reserve(16384);
     }
@@ -685,6 +726,7 @@ struct Renderer {
         vec("muzzle",pose.muzzle+pose.frame.f*4+pose.frame.u*2);
         vec("flash",{ui.heat(),0,0});
         int kind=glGetUniformLocation(world,"kind");
+        castMoving(ui);
         glUniform1i(kind,0);room.render();glUniform1i(kind,1);targets.render();
         particles.draw(ui,fxProgram,false);
         glUseProgram(world);

@@ -1,6 +1,6 @@
 // Included by RangeCore inside the Loft namespace. All distances and hit
 // regions belong to the stylised game models, not to a real-world simulator.
-constexpr int botCount=24, equipmentCount=5;
+constexpr int botCount=24, equipmentCount=7;
 enum Region { HelmetZone, VestZone, BeltZone, ArmZone, LegZone, InnerRing, MiddleRing, OuterRing, Regions };
 inline const char* zoneName(int z){
     static constexpr const char* labels[]={"头部","胸部","腹部","手臂","腿部","靶心","内环","外环"};
@@ -12,12 +12,14 @@ inline int pointsFor(int gear,int region){
         {65,41,34,26,23,68,44,27},
         {48,26,23,16,15,49,31,18},
         {38,22,19,15,13,42,25,16},
-        {86,59,47,36,33,90,63,39}
+        {86,59,47,36,33,90,63,39},
+        {48,30,24,19,16,52,35,21},
+        {55,35,29,24,21,58,37,25}
     };
     return balance[gear][region];
 }
 inline const char* shortName(int id){
-    static const char* labels[]={"M4","AK","P9","S5","R8"};
+    static const char* labels[]={"M4","AK","P9","S5","R8","B3","L6"};
     return labels[id];
 }
 inline const char* arenaName(int site){
@@ -66,7 +68,7 @@ struct Runner {
     V p,goal;
     int hp=100;
     float angle=0,stride=0,pace=250,z=0,vertical=0,jumpIn=1,rethink=0,reset=0,
-          struck=0,turn=0,stay=0;
+          struck=0,turn=0,stay=0,groundSpeed=0,landing=0,tempo=1,phase=0,scan=0;
     V base()const{return p+V{0,0,z};}
 };
 struct Notice {
@@ -81,25 +83,28 @@ struct RunRig {
     Axes axes,body;
     explicit RunRig(const Runner& r){
         float wave=std::sin(r.stride),up=std::cos(r.stride),flight=cap(r.z/51,0,1);
-        float amount=(.54f+r.pace/680.f)*(1-flight*.76f);
+        float driving=cap(r.groundSpeed/312,0,1.34f);
+        float amount=(.26f+.74f*driving)*(1-flight*.76f);
+        float settle=r.landing, lean=.062f+.115f*driving+.15f*settle;
         axes=Axes::rotation(r.angle);
-        body=axes.local(Axes::rotation(.26f*wave*amount,-.126f-.092f*flight-.25f*r.struck,
-                .074f*wave+.17f*r.turn));
+        body=axes.local(Axes::rotation(.255f*wave*amount+.14f*r.scan,-lean-.10f*flight-.32f*r.struck,
+                .079f*wave*amount-.215f*r.turn));
         V base=r.base();
-        waist=base+axes.apply({0,3.f*wave,90+3.6f*std::sin(2*r.stride)-flight*8});
-        chest=waist+body.u*41;helmet=chest+body.u*31+axes.f*5;
+        waist=base+axes.apply({-4*settle,2.7f*wave*amount+3*r.turn,90+3.4f*std::sin(2*r.stride)*amount-flight*8-11*settle});
+        chest=waist+body.u*41;
+        helmet=chest+body.u*14+axes.u*17+axes.f*(5.2f+driving)+axes.r*1.4f*r.scan;
         parts[0]={helmet-body.u*3,helmet+body.u*6,14,HelmetZone};
         parts[1]={chest-body.u*10,chest+body.u*7,20,VestZone};
         parts[2]={waist,waist+body.u*19,16,BeltZone};
         for(int i=0;i<2;i++){
             float s=i?1.f:-1.f;
             float reach=wave*s*amount, raise=std::max(0.f,up*s)*amount;
-            V shoulder=chest+body.r*(s*21)+body.u*7;
-            V elbow=shoulder+axes.apply({-reach*23-3,6*s,-26+std::abs(reach)*7});
-            hand[i]=elbow+axes.apply({23.f-6*reach,-s*8,9-reach*19+flight*12});
+            V shoulder=chest+body.r*(s*20.8f)+body.u*(7+1.8f*reach);
+            V elbow=shoulder+axes.apply({-reach*23-4,5*s-reach*1.7f,-28+std::abs(reach)*7+settle*3});
+            hand[i]=elbow+axes.apply({23.f-6*reach,-s*(9-6*reach),9-reach*19+flight*12+2.7f*up*s});
             V hip=waist+axes.apply({-s*wave*6,s*9,0});
-            V knee=base+axes.apply({9+reach*23+flight*16,s*12,47+15*raise+flight*(13-12*s)});
-            foot[i]=base+axes.apply({reach*35-5-raise*13+flight*(s*24-12),s*11,8+raise*22+flight*21});
+            V knee=base+axes.apply({10+reach*23+flight*16+settle*13,s*(12+settle*4),47+15*raise+flight*(13-12*s)-settle*4});
+            foot[i]=base+axes.apply({reach*32-4-raise*14+flight*(s*24-12),s*(10+4*settle),8+raise*24+flight*21});
             parts[3+i*4]={shoulder,elbow,9,ArmZone};
             parts[4+i*4]={elbow,hand[i],7,ArmZone};
             parts[5+i*4]={hip,knee,11,LegZone};

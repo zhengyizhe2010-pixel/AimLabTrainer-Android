@@ -1,5 +1,9 @@
 # Courtyard · sound credits
 
+## Version 2.60
+
+In the standalone build B3 and L6 use two additional edits of the CC0 sources credited below. The B3 cut has a shorter tail. L6 uses a slower resample, a filtered layer and a delayed reflection. Both receive separate stereo mixes at build time. The Unreal source reuses the two base cues. No private recordings are included in the repository.
+
 ## Version 2.50
 
 The S5 and R8 use distinct recordings from The Free Firearm Sound Library by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney. The source recordings are offered under CC0. The game uses edited, level-matched effects with short stereo reflections. The M4, AK and P9 slots keep the 2.40 mixes in each edition.

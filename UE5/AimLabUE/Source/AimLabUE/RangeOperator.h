@@ -67,7 +67,7 @@ struct OperatorBody {
             {l*.19f,a*.94f,b*.95f},{l*.235f,a*1.04f,b*1.07f},
             {l*.32f,a,b},{l*.54f,a*fullness,b*fullness},{l*.69f,a*fullness*.97f,b*fullness*.94f},
             {l*.74f,a*fullness*1.04f,b*fullness*1.02f},{l*.8f,a*fullness*.88f,b*fullness*.9f},
-            {l*.90f,a*fullness*.96f,b*fullness*.96f},{l,a*fullness*.73f,b*fullness*.71f},{l+1,.1f,.1f}},.89f,fold);
+            {l*.90f,a*fullness*.96f,b*fullness*.96f},{l,a*fullness*.73f,b*fullness*.71f},{l+1,.1f,.1f}},.735f,fold);
     }
     void pad(V p,float w,float d,float h,uint32_t tint,Axes r={}){
         float a=w*.5f,b=d*.5f,l=h*.5f;
@@ -78,10 +78,15 @@ struct OperatorBody {
         float stage=std::sin(gait*1.43f+s*Tau*.25f);
         float stride=stage*travel*(1-air);
         float up=std::max(0.f,std::cos(gait*1.43f+s*Tau*.25f))*travel*(1-air);
-        V ankle={s*-5.8f+4*crouch+air*(s>0?-21.f:12.f),s*(14.f+6*crouch),10+up*12+air*(s>0?15:5)};
-        ankle=ankle+direction*(stride*26);
+        const float glide=inspection?0:c.slideMix,run=inspection?0:c.sprintMix;
+        V ankle={s*-5.8f+4*crouch+air*(s>0?-21.f:12.f),s*(14.f+6*crouch),10+up*(12+run*8)+air*(s>0?15:5)};
+        ankle=ankle+direction*(stride*(26+5*run));
         V knee=bend(hip,ankle,{1,.25f*s,.08f},44.f);
-        Axes bootDir=Axes::rotation(s*.15f,-up*.34f);
+        // One heel leads, the other folds under the raised knee. Blend in local
+        // joint space so reversing a strafe never drags a boot through the floor.
+        ankle=ankle*(1-glide)+(s>0?V{76,15,12}:V{22,-28,10})*glide;
+        knee=knee*(1-glide)+(s>0?V{39,19,31}:V{18,-26,54})*glide;
+        Axes bootDir=Axes::rotation(s*(.15f+glide*.26f),-up*.34f+(s>0?.97f:.26f)*glide,-.38f*glide);
         skin(ankle,bootDir,carbon,{{-9.9f,.01f,.02f,6},{-9.85f,14.7f,6.04f,6},
              {-7.4f,14.9f,6.35f,6},{-6.8f,14.4f,6.3f,6},{-6.1f,.1f,.1f,6}},.57f);
         skin(ankle,bootDir,boot,{{-7.1f,14.7f,6.36f,6},{-4,14.5f,6.62f,5.8f},{-1,13.7f,6.14f,5.7f},
@@ -110,8 +115,12 @@ struct OperatorBody {
     void arms(float s,V shoulder,V wrist){
         V elbow=bend(shoulder,wrist,{-.27f,s*.69f,-1.16f},30.5f);
         cloth(shoulder,elbow,9.69f,8.8f,shirt,.82f);
-        m.oval(shoulder,{19.86f,18.96f,19.33f},shirt);
-        m.oval(elbow,{16.4f,15.6f,17.1f},shirtFold);
+        Axes armLine=aligned(shoulder-elbow);
+        skin(shoulder,armLine,shirt,{{-10,8,7},{-4,10.3f,8.9f},{2,9.65f,9.2f,-.7f},
+            {6,8.6f,8,-1.45f},{8.5f,5.9f,6,-2.2f},{9.2f,.2f,.2f,-2.5f}},.62f,.34f);
+        skin(elbow,armLine,shirtFold,{{-8,1,1},{-5,6.6f,6.1f},{1,8.4f,7.7f,-1},
+            {5.7f,7.7f,7.84f,-.8f},{8.7f,3,3}},.68f,.56f);
+        pad(elbow+armLine.f*-7,4.25f,11.4f,12.6f,kneePad,armLine);
         cloth(elbow,wrist,8.34f,7.64f,shirt,.74f);
         V d=unit(wrist-elbow);
         m.rod(wrist-d*2,wrist+d*1.3f,9.05f,carbon);
@@ -236,7 +245,12 @@ struct OperatorBody {
         // Overlapping helmet cover and rolled lip.
         skin({-1,0,0},{},helmet,{{14.1f,12.9f,11.48f},{15.1f,14.26f,12.6f},{19.8f,13.59f,12.15f,-.34f},
            {23,12.74f,11.58f,-.72f},{25,10.99f,10.3f,-.86f},{27,8.57f,8.68f,-1},
-           {28.46f,5.44f,5.83f,-1.23f},{28.94f,2,2.1f,-1.29f},{29,.05f,.05f,-1.26f}},.88f,.124f,28);
+           {27.6f,8.04f,7.52f,-1.23f},{28.33f,5.9f,5.15f,-1.29f},{28.7f,.05f,.05f,-1.26f}},.67f,.086f,24);
+        for(float s:{-1.f,1.f}){
+            m.bar({-11.2f,s*6.5f,24.4f},{-6.8f,s*6.5f,28.1f},1.18f,.92f,web);
+            m.bar({-6.8f,s*6.5f,28.1f},{4.32f,s*6.5f,27.8f},1.25f,.86f,web);
+            m.bar({4.32f,s*6.5f,27.8f},{10.2f,s*6.5f,23.4f},1.25f,.78f,edge);
+        }
         skin({-1,0,0},{},carbon,{{14.08f,13.7f,12.3f},{14.43f,14.45f,12.76f},
                {15.53f,14.54f,12.85f},{15.76f,14.3f,12.65f}},.89f,0,28);
         for(float s:{-1.f,1.f}){
@@ -265,12 +279,14 @@ struct OperatorBody {
         V shoulders=toLocal(c.chest());
         float step=gait*1.43f;
         float sway=travel*(1-.76f*air);
-        Axes belt=Axes::rotation(-.171f*std::sin(step)*sway,.047f*crouch,-.082f*std::cos(step)*sway);
+        float glide=inspection?0:c.slideMix;
+        Axes belt=Axes::rotation(-.171f*std::sin(step)*sway+.17f*glide,.047f*crouch+.26f*glide,-.082f*std::cos(step)*sway-.14f*glide);
         Axes upper=c.upperBody();
         auto pivot=[&](V joint,Axes rotation){
             m.frame=yaw.local(rotation);m.root=origin+yaw.apply(joint)-m.frame.apply(joint);
         };
         V hip={-6-10*crouch+air*4,-3.1f*std::cos(step)*sway,91.f-crouch*45.f+std::sin(gait*2.86f)*travel*2.13f-3.35f*air};
+        hip=hip*(1-glide)+V{0,2,14}*glide;
         V direction=inspection?V{}:unit({yaw.f.dot(c.velocity),yaw.r.dot(c.velocity),0});
         pivot(hip,belt);
         skin(hip,{},pants,{{-13,3,6},{-10,11,17},{-6,13.62f,19.78f},{2,14,19},

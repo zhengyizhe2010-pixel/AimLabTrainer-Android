@@ -165,5 +165,20 @@ int main(int argc,char** argv){
     ui.act(Loft::FlyExit);ui.act(Loft::ShowPlayer);ui.act(Loft::ShowZoom);
     for(int i=0;i<Loft::OutfitCount;i++){ui.act(Loft::SuitAt+i);ui.orbit=2.52f;snap(("outfit"+std::to_string(i)).c_str());}
     ui.act(Loft::ShowReturn);ui.act(Loft::ChooseMode);ui.act(Loft::Yard);ui.act(Loft::Start);ui.clock=6;
-    snap("restored");std::puts("GLES frames OK");
+    snap("restored");
+    ui.cfg.site=2;ui.cfg.skinId=2;ui.cfg.third=1;ui.cfg.gear=5;ui.start(Loft::Mixed,0);
+    auto stick=ui.area(Loft::Stick);
+    ui.stickAt(stick.x,stick.y-stick.r);ui.advance(.25f);ui.advance(.14f);snap("sprint");
+    ui.stanceTap(1);ui.advance(.12f);ui.stanceTap(1.19);ui.advance(.21f);snap("slide");
+    ui.screen=Loft::Flight;ui.cleanView=true;ui.flightYaw=1.47f;ui.flightPitch=-.132f;
+    ui.flightEye=ui.pos+Loft::V{12,-176,66};snap("profile-slide");
+    ui.start(Loft::Mixed,0);ui.launchFlight();ui.cleanView=true;
+    ui.flightYaw=.11f;ui.flightPitch=-.14f;ui.flightEye=ui.crowd[0].p+Loft::V{-202,-22,129};snap("npc");
+    ui.cfg.third=0;
+    for(int gear:{5,6}){
+        ui.cfg.gear=gear;ui.start(Loft::Mixed,0);ui.clock=10;snap(gear==5?"b3":"l6");
+        ui.zoom=true;ui.advance(.24f);ui.advance(.24f);snap(gear==5?"b3-ads":"l6-ads");
+        ui.act(Loft::ShowPlayer);ui.orbit=2.34f;ui.inspectionZoom=1;snap(gear==5?"b3-detail":"l6-detail");
+    }
+    std::puts("GLES frames OK");
 }

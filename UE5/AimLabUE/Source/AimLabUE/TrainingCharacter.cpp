@@ -136,7 +136,7 @@ void ATrainingCharacter::PlayCues(int32 Flags)
         if (I==0 || I==3)
         {
             TArray<uint8> Recording;
-            const FString BankEntry(ANSI_TO_TCHAR((I==3 ? CourtyardLoad[0] : Game->cfg.gear<3 ? CourtyardShots[Game->cfg.gear] : BayCues[Game->cfg.gear-3])));
+            const FString BankEntry(ANSI_TO_TCHAR((I==3 ? CourtyardLoad[0] : Game->cfg.gear<3 ? CourtyardShots[Game->cfg.gear] : BayCues[(Game->cfg.gear-3)%2])));
             if (FBase64::Decode(BankEntry, Recording) && Recording.Num()>0)
             {
                 const float Seconds=float(Recording.Num())/(2*SampleRate);

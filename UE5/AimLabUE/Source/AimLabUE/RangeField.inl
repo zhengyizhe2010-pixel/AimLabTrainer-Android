@@ -53,6 +53,8 @@
         r=Runner{};r.p=at;r.stride=Tau*noise01();
         r.pace=(mode==1?343:mode==3?245:217)+noise01()*111;
         r.jumpIn=.22f+noise01()*3.2f;r.angle=Tau*noise01();
+        r.tempo=.88f+.19f*std::abs(std::sin(2.483f*id+.1f));
+        r.phase=r.stride;r.groundSpeed=r.pace*.88f;
         decide(r);
         if(first&&id==0){r.goal={1120,670,0};r.angle=1.30f;r.jumpIn=2.1f;r.rethink=2.5f;}
     }
@@ -66,7 +68,11 @@
                 r.jumpIn=(mode==2?1.12f:2.65f)+noise01()*(mode==2?1.28f:3.5f);
             }
             r.vertical-=915*dt;r.z+=r.vertical*dt;
-            if(r.z<0){r.z=0;r.vertical=0;}
+            r.landing*=std::exp(-11*dt);
+            if(r.z<0){
+                if(r.vertical<-120)r.landing=cap(-r.vertical/387,0,1);
+                r.z=0;r.vertical=0;
+            }
             V diff=r.goal-r.p;
             if(diff.dot(diff)<85*85||r.rethink<=0){decide(r);diff=r.goal-r.p;}
             V repel{};
@@ -78,13 +84,21 @@
             for(int j=0;j<botCount;++j)if(i!=j&&crowd[j].hp>0)separate(crowd[j].p,85);
             diff=diff*(1.f/std::max(1.f,std::sqrt(diff.dot(diff))))+repel*.034f;
             float turn=std::remainder(std::atan2(diff.y,diff.x)-r.angle,Tau);
-            r.angle+=cap(turn,-dt*6,dt*6);r.turn=smooth(r.turn,cap(turn,-1,1),10,dt);
+            // Head leads the change of direction. Stride follows travelled distance.
+            r.phase=std::remainder(r.phase+dt*r.tempo*2.12f,Tau);
+            float pace=r.pace*(.94f+.08f*std::sin(r.phase))*(1-.15f*r.landing);
+            float target=pace*(1-.67f*cap(std::abs(turn)/1.43f,0,1));
+            r.groundSpeed=smooth(r.groundSpeed,target,(r.groundSpeed>target?13.f:5.7f)*(r.z>0?.28f:1.f),dt);
+            r.scan=smooth(r.scan,cap(turn*1.38f+.15f*std::sin(r.phase),-1,1),13,dt);
+            float arc=(r.z>0?3.2f:6.4f)*r.tempo*dt;
+            r.angle=std::remainder(r.angle+cap(turn,-arc,arc),Tau);
+            r.turn=smooth(r.turn,cap(turn,-1,1),8,dt);
             V stepDir={std::cos(r.angle),std::sin(r.angle),0};
-            V next=slideTown(r.p,r.p+(stepDir*r.pace+repel*3.3f)*dt,33);
+            V next=slideTown(r.p,r.p+(stepDir*r.groundSpeed+repel*3.1f)*dt,33);
             float ds=std::sqrt((next-r.p).dot(next-r.p));
             r.stay=ds<dt*50?r.stay+dt:0;
-            if(r.stay>.13f){r.angle+=2.37f;r.rethink=0;r.stay=0;}
-            r.p=next;r.stride=std::remainder(r.stride+ds*.037f,Tau);
+            if(r.stay>.13f){r.goal=r.p-stepDir*226;r.rethink=.63f;r.stay=-.28f;}
+            r.p=next;r.stride=std::remainder(r.stride+ds*.037f*r.tempo*(r.z>5?.44f:1.f),Tau);
         }
     }
     int selectRunner(V origin,V ray,float& range,int& region)const{
@@ -119,7 +133,8 @@
         float bob=std::sin(1.43f*walk);
         float air=screen==Inspect?0:cap(lift/50,0,1);
         float shift=screen==Inspect?0:torsoTurn;
-        return Axes::rotation(.166f*t*bob+.13f*lateral*t-shift*.29f,
-            -.115f*t+.038f*t*std::cos(walk*2.86f)-.15f*air-.085f*(screen==Inspect?0:crouch),
-            -.084f*t*std::cos(walk*1.43f)-.17f*lateral*t+shift*.16f);
+        float slide=screen==Inspect?0:slideMix,run=screen==Inspect?0:sprintMix;
+        return Axes::rotation(.166f*t*bob+run*.104f*bob-slide*.29f+.13f*lateral*t-shift*.29f,
+            -.115f*t-run*.136f+slide*.27f+.038f*t*std::cos(walk*2.86f)-.15f*air-.085f*(screen==Inspect?0:crouch),
+            slide*.218f-(.084f+.049f*run)*t*std::cos(walk*1.43f)-.17f*lateral*t+shift*.16f);
     }

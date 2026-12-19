@@ -26,7 +26,7 @@ inline const char* modeName(int i){
     static const char* names[]={"固定靶","移动靶","反应靶","混合靶"};return names[i];
 }
 inline const char* controlName(int i) {
-    static const char* names[]={"移动","发射","开镜","跳跃","蹲下","换弹","装备","快切","左开火","视角","角色","飞行"};return names[i];
+    static const char* names[]={"移动","发射","开镜","跳跃","蹲/滑","换弹","装备","快切","左开火","视角","角色","飞行"};return names[i];
 }
 enum Action {
     Resume=1,ChooseMode,ChooseGear,Setup,OpenEdit,ResetRun,EndRun,Back,Start,
@@ -195,7 +195,7 @@ struct UI:Course {
         if(key==Stick)flightStick(x,y);
         vertical=float(down(Jump))-float(down(Duck));
     }
-    void touch(int id,int event,float px,float py){
+    void touch(int id,int event,float px,float py,double stamp=-1){
         if(event==3){releaseAll();return;}
         if(id<0||id>=32)return;
         float x=px/unit,y=py/unit;
@@ -222,7 +222,7 @@ struct UI:Course {
                     case LeftFire:case Pulse:firing=true;emitPulse();break;
                     case Focus:zoom=!zoom;break;
                     case Jump:jump();break;
-                    case Duck:duck=!duck;break;
+                    case Duck:stanceTap(stamp);break;
                     case Charge:reload();break;
                     case Arsenal:act(ChooseGear);break;
                     case ChangeView:flipView();break;
@@ -250,7 +250,7 @@ struct UI:Course {
                 if(i==Controls||i==Pulse)look(dx,dy);
             }
         } else if(event==2){
-            if(finger[id]==Stick+1)right=forward=0;
+            if(finger[id]==Stick+1){right=forward=0;sprintStick=false;}
             int ended=finger[id]-1;finger[id]=0;
             if(screen==Flight)vertical=float(down(Jump))-float(down(Duck));
             if(ended==Pulse||ended==LeftFire)firing=down(LeftFire)||down(Pulse);
@@ -259,6 +259,9 @@ struct UI:Course {
     void stickAt(float x,float y){
         auto c=area(Stick);float dx=x-c.x,dy=c.y-y;
         float radius=std::max(80.f*c.r/cfg.joystick,std::sqrt(dx*dx+dy*dy));
+        float extent=std::sqrt(dx*dx+dy*dy);
+        sprintStick=dy>c.r*(sprintStick?.61f:.84f)&&dy>extent*.56f;
+        if(sprintStick)radius=extent;
         right=dx/radius;forward=dy/radius;
     }
     void icon(int i){
@@ -266,7 +269,7 @@ struct UI:Course {
         auto b=(editing?draft:cfg.layouts[cfg.slot]).key[i];
         if(!b.visible&&!editing)return;
         auto c=area(i);float x=c.x,y=c.y,r=c.r;
-        bool on=editing?selected==i:down(i)||(i==Focus&&zoom)||(i==Duck&&duck);
+        bool on=editing?selected==i:down(i)||(i==Focus&&zoom)||(i==Duck&&(duck||sliding()));
         float a=editing&&!b.visible?.35f:b.alpha;
         Color fg=on?Mint:Cloud;
         auto seg=[&](float X,float Y,float U,float W,float s=.067f){
@@ -288,6 +291,14 @@ struct UI:Course {
         if(editing&&on)ring(x,y,r+5,3,Mint);
         if(editing){text(x,y,std::min(r*.53f,22.f),controlName(i),fg,1,a);return;}
         if(i==Stick){
+            Color saved=fg;
+            fg=sprinting?Mint:Cloud;
+            for(int j:{-1,1})for(float h:{-1.24f,-1.10f})seg(j*.14f,h+.09f,0,h,.045f);
+            if(sprinting||sliding()){
+                rect(x-35,y-r*1.5f-14,70,28,Ink,.82f);
+                text(x,y-r*1.5f,18,sliding()?"滑铲":"疾跑",Mint);
+            }
+            fg=saved;
             for(int j=0;j<4;j++){
                 float co=std::cos(j*Tau/4),si=std::sin(j*Tau/4);
                 for(int d:{-1,1})seg(.84f*co,.84f*si,.73f*co+d*.08f*si,.73f*si-d*.08f*co,.034f);
@@ -317,6 +328,13 @@ struct UI:Course {
                 if(i==Charge)seg(-.46f*d,-.21f*d,-.46f*d,.02f*d);
             }
             if(i==Charge)text(x,y+.60f*r,.31f*r,"换弹",fg,1,a);
+        }else if(i==Duck){
+            ring(x+r*(sliding()?-.38f:.17f),y-r*.5f,r*.10f,.15f*r,fg,a);
+            seg(sliding()?-.31f:.12f,-.34f,-.25f,.07f,.105f);
+            seg(-.25f,.07f,.21f,sliding()?.13f:-.04f,.095f);
+            seg(.21f,sliding()?.13f:-.04f,sliding()?.54f:.08f,.21f,.082f);
+            seg(-.06f,-.23f,.33f,-.14f);
+            text(x,y+r*.55f,r*.34f,sliding()?"滑铲":duck?"起身":"蹲 / 滑",fg,1,a);
         }else{
             float d=i==Jump?1.f:-1.f;
             seg(0,-d*.48f,0,d*.29f,.10f);
@@ -367,9 +385,9 @@ struct UI:Course {
             rect(x-68,y+99,136,5,Ink);rect(x-68,y+99,136*(1-refill/gun().fill),5,Mint);
             text(x,y+121,16,"换弹中");
         }
-        if(cfg.site!=2&&clock<4 && !zoom && !shots && !right && !forward){
+        if(clock<4 && !zoom && !shots && !right && !forward && !duck && !sliding()){
             rect(x-223,height-147,446,40,Ink,.84f);
-            text(x,height-127,18,"左摇杆移动    空白处转向    左右开火");
+            text(x,height-127,18,"摇杆上推疾跑    单击蹲下    双击滑铲");
         }
     }
     void editor(){
@@ -401,7 +419,7 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"场景与模式":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"PINE BAY   /   2.50   ·   251":"PINE BAY   /   2.50      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"PINE BAY   /   2.60   ·   260":"PINE BAY   /   2.60      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
