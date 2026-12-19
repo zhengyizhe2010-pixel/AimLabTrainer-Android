@@ -322,7 +322,7 @@ struct Scene {
         box({0,0,0},{11800,11800,11800},Sky|0x9fc3d9);
     }
     #include "RangeImpacts.inl"
-    void targets(const Course& c){
+    void targets(const Course& c,bool detailed=false){
         triangles.clear();solids.clear();
         root={};frame={};
         // Keep the wardrobe stage isolated even if a runner paused right
@@ -358,7 +358,7 @@ struct Scene {
             face(-4,.35f,1.4f,0xfc7140,true);
             face(-5,.225f,1.3f,0x482721,false);
         }
-        impressions(c);
+        impressions(c,detailed);
         for(const auto& fx:c.events)if(fx.serial)fragments(fx,c.visualTime-fx.birth);
     }
     void casing(const ShotFX& fx,float t){

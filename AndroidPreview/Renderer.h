@@ -194,6 +194,63 @@ void main(){
  if(kind==4 && shadowPass==0){frag=vec4(.037,.058,.083,1.);return;}
  vec3 n=normalize(N), V=normalize(eye-P);
  vec2 uv=abs(n.z)>.71?P.xy:(abs(n.y)>.71?P.xz:P.yz);
+ if(material>=22 && material<=26){
+   if(shadowPass==1)discard;
+   // Local space noise keeps the fracture fixed to the surface, including
+   // on moving plates. Collapse subpixel details with distance.
+   vec2 q=(C.xy-.5)*4.30;
+   float r=length(q),px=clamp(max(length(dFdx(q)),length(dFdy(q))),.002,1.);
+   if(r>2.10)discard;
+   vec2 seed=C.z*vec2(98.14,65.57);
+   vec2 cell=q*(material==23?vec2(.67,2.1):vec2(1.1,.93))+seed;
+   float pit=noise(cell*2.15);
+   float chip=noise(cell*6.9+1.2);
+   float grit=noise(cell*17.3);
+   float speck=hash(floor(cell*42.));
+   vec2 d=q/max(.001,r);
+   float scallop=noise(d*4.6+seed);
+   float fine=1.-smoothstep(.04,.39,px);
+   float rough=.52*(pit-.5)+.26*(chip-.5)+.33*(scallop-.5)+fine*(.17*(grit-.5)+.085*(speck-.5));
+   float core=r+rough*.66;
+   float edge=r+rough*1.21+.18*(grit-.5);
+   bool metal=material==22,wood=material==23,brick=material==24,glass=material==25;
+   float cut=metal?.78:.96;
+   float fleck=chip*.5+grit*.3+speck*.20;
+   float crack=0.;
+   if(r>.53&&fine>.03){
+      // The coordinates of each fissure wander at two frequencies.
+      for(int j=0;j<7;j++){
+         float k=float(j);
+         float a=6.28318*(k*.142857+hash(seed+k)*.127+C.z);
+         vec2 axis=vec2(cos(a),sin(a));
+         float dist=dot(q,axis);
+         float across=dot(q,vec2(-axis.y,axis.x));
+         float jag=(noise(vec2(dist*7.4,k+seed.y))-.5)*.19+(grit-.5)*.091;
+         float end=.97+hash(seed-k-.43)*(glass?1.09:.80);
+         float w=(metal?.023:.041)*clamp((end-dist)*1.63,0.,1.);
+         float split=1.-smoothstep(w,w+px*.67,abs(across+jag));
+         if(dist>.59&&dist<end)crack=max(crack,split);
+      }
+   }
+   bool hair=crack*fine>.42;
+   bool dust=fine>.43&&r<1.55&&fleck>.77+.19*(r-1.);
+   if(edge>cut && core>.6 && !hair && !dust)discard;
+   float gritLight=(grit-.5)*.38+(speck-.5)*.30;
+   float lip=.58-.37*d.y+.23*d.x+.62*(chip-.5)+fine*gritLight;
+   vec3 clay=metal?vec3(.78,.73,.63):brick?vec3(.79,.451,.275):wood?vec3(.74,.49,.29):glass?vec3(.69,.88,.99):vec3(.75,.69,.59);
+   vec3 deep=vec3(.048,.037,.034)*(.65+.32*pit+.34*grit);
+   vec3 rock=clay*max(.13,lip);
+   float bevel=smoothstep(.35,.71,core);
+   vec3 col=mix(deep,rock,bevel*bevel);
+   float bevelLight=(1.-smoothstep(.04,.147,abs(core-.707)))*max(0.,.2-d.y*.46);
+   col+=bevelLight*vec3(.51,.42,.33)*(.44+.68*grit);
+   if(hair&&r>.69)col=glass?clay:clay*.18;
+   if(dust&&r>cut&&!hair)col=clay*(.7+.38*grit);
+   float vis=shadow(max(.0,dot(n,normalize(vec3(-.79,-.91,1.26)))));
+   col*=.69+.31*vis;
+   col=mix(col,vec3(.75,.8,.85),.53*smoothstep(890.,village==1?8730.:4950.,length(eye-P)));
+   frag=vec4(col,1.);return;
+ }
  if(material==8){
    vec4 foliage=texture(surfaces,vec3(C.xy,21.));
    if(foliage.a<.384)discard;
@@ -702,7 +759,7 @@ struct Renderer {
             staticWorld=geometry.solids;room.upload(geometry,true);
             ui.setWorld(staticWorld);bakeSun();
         }else if(ui.walls.empty())ui.setWorld(staticWorld);
-        geometry.targets(ui);targets.upload(geometry);
+        geometry.targets(ui,true);targets.upload(geometry);
         geometry.handheld(ui,false);weapon.upload(geometry);
         if(ui.thirdPerson()){
             geometry.solids.clear();geometry.triangles.clear();

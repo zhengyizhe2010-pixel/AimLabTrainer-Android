@@ -91,6 +91,9 @@ int main(){
     traces.impressions(proof);
     assert(traces.solids.empty()&&traces.triangles.size()>=17*4*3);
     auto cutShape=traces.triangles;
+    Scene detail;detail.impressions(proof,true);
+    assert(detail.triangles.size()==6&&detail.triangles[0].tint>>24==22);
+    assert((detail.triangles[2].tint&0xffff00u)==0xffff00u);
     traces.triangles.clear();
     for(int i=0;i<45;++i)proof.advance(.02f);
     traces.impressions(proof);

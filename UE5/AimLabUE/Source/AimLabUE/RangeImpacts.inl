@@ -1,6 +1,6 @@
     // World-space fracture decals. Each mark retains the seed and incidence
     // of the original contact so no edges crawl when the camera turns.
-    void impressions(const Course& c){
+    void impressions(const Course& c,bool detailed=false){
         for(int i=0;i<c.count;i++){
             const auto& scar=c.scars[i];
             V point=scar.at;
@@ -23,6 +23,17 @@
             float stretch=1+.69f*slant+(wood?.74f:0.f);
             float rad=scar.width*(plate?.43f:.46f);
             V o=point+n*(.88f+float(i%7)*.063f);
+            if(detailed){
+                // On GLES pack local UV and a stable pattern index into the colour
+                // channels. The fragment program resolves grit at display scale.
+                uint32_t kind=plate?22:wood?23:brick?24:glass?25:26;
+                uint32_t key=(kind<<24)|((seed>>11)&255u);
+                V x=along*(rad*stretch*2.15f),y=across*(rad*2.15f);
+                SurfaceVertex A{o-x-y,n,key},B{o+x-y,n,key|0xff0000u};
+                SurfaceVertex C{o+x+y,n,key|0xffff00u},D{o-x+y,n,key|0xff00u};
+                triangles.insert(triangles.end(),{A,B,C,A,C,D});
+                continue;
+            }
             uint32_t dust=plate?0xe2d3a8:wood?0xb88453:brick?0xc68462:glass?0xe7f4f5:0xb9afa0;
             uint32_t cut=plate?0x675447:wood?0x482817:brick?0x713f30:glass?0x809dad:0x695e57;
             uint32_t deep=Ash|0x181418;
