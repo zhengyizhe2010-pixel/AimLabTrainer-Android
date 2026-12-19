@@ -15,6 +15,10 @@ mkdir -p "$ANDROID_AVD_HOME"
 avd="$ANDROID_AVD_HOME/loft_preview_ci.avd"
 avdmanager create avd -n loft_preview_ci -k "$img" --device pixel_6 --force --path "$avd" <<< no
 test -s "$avd/config.ini"
+# Set the physical display before boot. Resizing a phone-sized frame buffer
+# during first-run setup can stall the software compositor on a 2-core VM.
+sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d' "$avd/config.ini"
+printf '\nhw.lcd.width=600\nhw.lcd.height=1300\nhw.lcd.density=250\n' >> "$avd/config.ini"
 # SDK distributions disagree about where to put the small AVD locator.
 printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" > "$ANDROID_AVD_HOME/loft_preview_ci.ini"
 emulator -list-avds | tee smoke/installed.txt
@@ -35,8 +39,12 @@ until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1
 done
 adb shell input keyevent 82
 adb shell settings put system screen_off_timeout 180000
-adb shell wm size 720x1560
-adb shell wm density 300
+adb shell wm size
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+# Let the fresh device settle before translating the ARM code and shaders.
+sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
@@ -49,7 +57,7 @@ wait_ready() {
     local app_pid
     app_pid=$(adb shell pidof "$app" | tr -d '\r')
     test -n "$app_pid"
-    for k in {1..45}; do
+    for k in {1..72}; do
         if adb logcat -d --pid="$app_pid" -s AimLab:I | grep 'COURTYARD_READY'; then sleep 3; return 0; fi
         adb shell pidof "$app" > /dev/null || return 1
         sleep 3
@@ -192,5 +200,21 @@ adb shell input tap "$((w/2-h*10/720))" "$((h*230/720))"
 adb shell input tap "$((w/2+h*152/720))" "$((h*550/720))"
 sleep 6
 take back-to-yard
+# Inspect the selected-state fills in the actual captures. A system dialog
+# swallowing taps must fail the smoke test even if the activity stays alive.
+python3 - <<'PY'
+from PIL import Image
+def check(name, x, y, rgb, centered=False):
+    with Image.open('smoke/'+name+'.png') as image:
+        scale = image.height / 720
+        px = round((image.width/2 if centered else 0)+x*scale)
+        color = image.getpixel((px,round(y*scale)))[:3]
+        print(name, color)
+        assert max(abs(a-b) for a,b in zip(color,bytes.fromhex(rgb))) < 20, name
+for i,accent in enumerate(('ffb154','68f4e2','66c9ff','ff8858','c3e983','ef8efd')):
+    check(('outfit','skin','look-2','look-3','look-4','look-5')[i],65,144+i*66,accent)
+for capture in ('indoor-selected','modes'):
+    check(capture,162,232,'65f3da',True)
+PY
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
 if grep -E 'AimLab|FATAL EXCEPTION' smoke/errors.txt; then exit 1; fi
