@@ -180,5 +180,22 @@ int main(int argc,char** argv){
         ui.zoom=true;ui.advance(.24f);ui.advance(.24f);snap(gear==5?"b3-ads":"l6-ads");
         ui.act(Loft::ShowPlayer);ui.orbit=2.34f;ui.inspectionZoom=1;snap(gear==5?"b3-detail":"l6-detail");
     }
+    ui.cfg.gear=0;ui.cfg.site=0;ui.cfg.third=0;ui.start(Loft::Still,0);
+    for(int gear=0;gear<Loft::equipmentCount;gear++){
+        ui.cfg.gear=gear;ui.cfg.third=0;ui.start(Loft::Still,0);ui.clock=6;ui.cells--;ui.reload();
+        for(int t:{14,29,45,57,73,84}){
+            ui.refill=(1-t*.01f)*ui.gun().fill;
+            snap(("reload"+std::to_string(gear)+"-"+std::to_string(t)).c_str());
+        }
+        ui.refill=ui.gun().fill*.41f;ui.screen=Loft::Flight;ui.cleanView=true;
+        ui.flightYaw=1.74f;ui.flightPitch=-.07f;ui.flightEye={53,-144,141};
+        snap(("exchange"+std::to_string(gear)).c_str());
+    }
+    ui.screen=Loft::Live;ui.cfg.gear=0;ui.cfg.third=0;ui.start(Loft::Still,0);
+    ui.firing=true;ui.emitPulse();
+    for(int i=0;i<8;i++)ui.advance(.239f);
+    ui.firing=false;ui.advance(.25f);ui.launchFlight();ui.cleanView=true;
+    ui.flightEye={7,52,42};ui.flightYaw=1.24f;ui.flightPitch=-.47f;snap("shells");
+    ui.cfg.rate=5;ui.cfg.quality=2;ui.open(Loft::Options);snap("high-rate");
     std::puts("GLES frames OK");
 }

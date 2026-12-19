@@ -322,20 +322,27 @@ struct Scene {
         box({0,0,0},{11800,11800,11800},Sky|0x9fc3d9);
     }
     #include "RangeImpacts.inl"
-    void targets(const Course& c,bool detailed=false){
+    void targets(const Course& c,bool detailed=false,float aspect=0){
         triangles.clear();solids.clear();
         root={};frame={};
         // Keep the wardrobe stage isolated even if a runner paused right
         // at the inspection origin. The simulation is resumed on return.
         if(c.screen==Inspect)return;
         if(c.cfg.site==2){
-            V camera=c.eye(),axis=c.view().f;
+            Axes cameraAxes=c.view();V camera=c.eye(),axis=cameraAxes.f;
+            float tangent=c.tanHalfVertical();
+            bool fast=c.cfg.rate>=4&&c.screen!=Inspect;
             for(int i=0;i<botCount;i++)if(c.crowd[i].hp){
                 V separation=c.crowd[i].base()+V{0,0,113}-camera;
                 float z=separation.dot(axis);
+                if(aspect>0){
+                    // Include space for raised arms and the projected shadow.
+                    if(z< -184||std::abs(separation.dot(cameraAxes.r))>(z+135)*aspect*tangent+160||
+                       std::abs(separation.dot(cameraAxes.u))>(z+135)*tangent+200)continue;
+                }
                 if(c.screen!=Flight&&c.thirdPerson()&&z<(c.head()-camera).dot(axis)-32&&z>=-55 &&
                    std::abs(separation.dot(c.view().r))<46)continue;
-                runner(c.crowd[i],i,camera,axis,c.screen==Flight);
+                runner(c.crowd[i],i,camera,axis,fast);
             }
         }
         Axes facing=Axes::rotation(0,Tau/4);
@@ -360,20 +367,26 @@ struct Scene {
         }
         impressions(c,detailed);
         for(const auto& fx:c.events)if(fx.serial)fragments(fx,c.visualTime-fx.birth);
+        V eye=c.eye(),f=c.view().f;
+        for(const auto& shell:c.shells){
+            float t=c.visualTime-shell.born;
+            if(t<0||t>18)continue;
+            V p=shell.at(t),relative=p-eye;
+            if(relative.dot(f)<-5||relative.dot(relative)>1550*1550)continue;
+            casing(p,shell.axis(t),shell.small,relative.dot(relative)<457*457);
+        }
     }
-    void casing(const ShotFX& fx,float t){
-        if(t<0||t>.52f)return;
-        bool small=fx.gear==2;
-        V speed=fx.pose.frame.apply({-22.f+fx.rnd(0)*33,115.f+fx.rnd(2)*48,128.f+fx.rnd(1)*55});
-        V p=fx.pose.side+speed*t-V{0,0,515*t*t};
-        float len=small?1.87f:2.94f;
-        Axes a=fx.pose.frame.local(Axes::rotation(t*25+fx.rnd(4),Tau*.20f+t*(20+37*fx.rnd(3)),t*13));
+    void casing(V p,Axes a,bool small,bool near){
+        float len=small?2.52f:4.26f;
         V end=a.u*(len*.5f);
-        tube(p,1.04f,len,Brass|0xae742b,a);
-        tube(p-end,1.17f,.20f,Brass|0xc18b3d,a);
-        tube(p-end+a.u*.28f,1.05f,.13f,0x603c16,a);
-        tube(p+end,1.08f,.13f,Brass|0xdcbc76,a);
-        tube(p+end+a.u*.092f,.84f,.097f,0x230e04,a);
+        tube(p,1.49f,len,Brass|0xc99043,a);
+        tube(p-end,1.67f,.31f,Brass|0xf0bc60,a);
+        if(!near)return;
+        tube(p-end+a.u*.37f,1.54f,.19f,0x654126,a);
+        tube(p+end,1.56f,.21f,Brass|0xdcbc76,a);
+        tube(p+end+a.u*.137f,1.29f,.11f,0x230e04,a);
+        tube(p-end-a.u*.165f,.76f,.11f,Steel|0x959385,a);
+        box(p+a.f*.72f,{.084f,.22f,len*.67f},Brass|0xf9d987,a);
     }
     void fragments(const ShotFX& fx,float t){
         if(t<0||t>.42f||fx.material<0)return;
@@ -392,6 +405,7 @@ struct Scene {
         }
     }
     void operatorMesh(const Course&);
+    #include "RangeMagazine.inl"
     void gloveMesh(const Course&);
     // Art-directed view models, built in camera space. No game assets are imported.
     void handheld(const Course& c,bool withOperator=true){
@@ -474,9 +488,6 @@ struct Scene {
                 for(int j=0;j<3;j++)box({3.f+j*1.43f,s*3.15f,-1.67f},{.73f,.36f,1.47f},accent,Axes::rotation(0,.54f));
                 for(float x:{-9.f,9.f,13.f,end-1})bolt(x,s*3.f,1.72f,.51f);
             }
-            float mag=compact?14:8;
-            box({8,0,-mag*.54f-3},{compact?4.2f:9.f,4.29f,mag+3},grip,Axes::rotation(0,compact?-.11f:.07f));
-            box({compact?7.2f:8.3f,0,-4-mag},{compact?5.f:9.32f,4.7f,1.6f},coat);
             ridges(compact?21:30,-9,3.36f,1.52f,3.88f);
             bevel(-6,9,4.22f,1.26f,4.49f,black);
             if(compact){
@@ -534,12 +545,6 @@ struct Scene {
                     box({q,3.21f*s,1.39f},{.39f,.08f,.09f},black,Axes::rotation(0,.67f));
                 }
                 box({-7.79f,s*2.755f,2.51f},{2.54f,.119f,.219f},ak?0xe5b776:0x84bfc2);
-            }
-            for(int i=0;i<(ak?6:3);i++){
-                float t=i*.188f;
-                box({9+(ak?5*t*t:0),0,-3-i*1.98f},{7.2f,4.56f,2.68f},grip,Axes::rotation(0,ak?t*.49f:.17f));
-                for(int j=0;j<4;j++)box({6.3f+j*1.7f+(ak?5*t*t:0),-2.32f,-3-i*1.98f},
-                    {.64f,.3f,2.46f},black,Axes::rotation(0,ak?t*.49f:.17f));
             }
             barrel(24,tip-2,1.14f,1.1f,iron);
             barrel(37,40,1.64f,1.1f,black);
@@ -638,10 +643,10 @@ struct Scene {
                 box({-6.48f,-2.947f,-.61f},{2.58f,.15f,.22f},0xc68641);
             }
         }
+        feedMesh(c);
         gloveMesh(c);
         root={};frame={};
         if(external&&withOperator)operatorMesh(c);
-        if(c.screen!=Inspect && c.screen!=Flight)for(const auto& fx:c.events)if(fx.serial)casing(fx,c.visualTime-fx.birth);
     }
 };
 } // namespace Loft

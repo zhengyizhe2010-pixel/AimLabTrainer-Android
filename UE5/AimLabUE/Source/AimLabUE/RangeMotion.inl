@@ -1,6 +1,6 @@
     // Sprint is an extension of the original stick so old layouts still fit.
     bool sprintStick=false,sprinting=false;
-    float sprintMix=0,slideLeft=0,slideMix=0,slideRecovery=0;
+    float gaitPace=0,sprintMix=0,slideLeft=0,slideMix=0,slideRecovery=0;
     double duckAt=-4,travelClock=0;
     V slideVector;
     static constexpr float slideDuration=.76f;
@@ -8,7 +8,7 @@
     bool sliding()const{return slideLeft>0;}
     void resetMotion(){
         sprintStick=sprinting=false;
-        sprintMix=slideLeft=slideMix=slideRecovery=0;
+        gaitPace=sprintMix=slideLeft=slideMix=slideRecovery=0;
         duckAt=-4;slideVector={};
     }
     void stanceTap(double stamp=-1){
@@ -44,14 +44,18 @@
         V intended=pos+velocity*d;
         if(cfg.site==2)pos=slideTown(pos,intended,36);
         else {pos.x=cap(intended.x,-437,474);pos.y=cap(intended.y,-753,753);}
-        torsoTurn=smooth(torsoTurn,0,9,d);
         if(pos.x!=intended.x)velocity.x=0;
         if(pos.y!=intended.y)velocity.y=0;
         float magnitude=std::sqrt(velocity.dot(velocity));
         if(sliding()&&magnitude<80.f)slideLeft=0;
         slideMix=smooth(slideMix,sliding()?1.f:0.f,sliding()?21:13,d);
         speed=cap(magnitude/403,0,1.08f)*(1-slideMix);
-        walk+=speed*d*(8+2.55f*sprintMix);
+        // Advance by distance, not render frames. At very low speed shorten
+        // the step instead of swinging the ankle through a full running arc.
+        gaitPace=smooth(gaitPace,cap((magnitude-164.f)/318,0,1),13,d);
+        float stride=147+43*gaitPace+74*sprintMix;
+        walk+=Tau*std::min(3.f,magnitude/std::max(72.f,stride*cap(magnitude/215,.41f,1.f)))*d
+            *(1-slideMix)*(lift>2?.31f:1.f);
         if(walk>10000)walk=std::fmod(walk,Tau*100);
         liftSpeed-=960*d;lift+=liftSpeed*d;
         if(lift<0)lift=liftSpeed=0;

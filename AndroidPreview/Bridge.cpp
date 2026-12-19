@@ -69,7 +69,7 @@ extern "C" JNIEXPORT jint JNICALL LOFT(drawFrame)(JNIEnv*,jclass,jlong h,jfloat 
     auto& s=session(h);UI& game=s.ui;
     game.frame(delta);
     if(s.gl)s.gl->render(game);
-    int packed=(fpsLimit(game.cfg.rate)<<16)|(game.cfg.gear<<10)|(game.cfg.quality<<8)|game.sounds;
+    int packed=(fpsLimit(game.cfg.rate)<<16)|(game.cfg.site<<13)|(game.cfg.gear<<10)|(game.cfg.quality<<8)|game.sounds;
     game.sounds=0;
     return packed;
 }

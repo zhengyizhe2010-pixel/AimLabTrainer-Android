@@ -1,12 +1,11 @@
     // Joint positions also drive the picking volumes. Tapered rings keep
     // all 24 silhouettes smooth without duplicating the inspection mesh.
-    void runner(const Runner& r,int id,V camera,V forward,bool spectate){
+    void runner(const Runner& r,int id,V camera,V forward,bool fast){
         RunRig m(r);
         V diff=m.chest-camera;
         float distance2=diff.dot(diff);
         if(diff.dot(forward)<-120)return;
-        (void)spectate;
-        const bool near=distance2<1880*1880,close=distance2<1150*1150;
+        const bool near=distance2<(fast?1360*1360:1880*1880),close=distance2<(fast?864*864:1150*1150);
         constexpr uint32_t uniforms[]={0xa56646,0x6c869b,0x957d54,0xab4c39,0x536c60,0x706487};
         const uint32_t coat=Fabric|uniforms[id%6],vest=Fabric|0x353e45,boot=Leather|0x24232b,
             pants=Fabric|(id%2?0x474453:0x354451),dark=Rubber|0x1e242d,visor=Visor|0xe79b46;
@@ -17,7 +16,7 @@
             V d=b-a,axis=unitV(d);
             V vx=unitV(axis.cross(std::abs(axis.z)<.78f?V{0,0,1}:m.axes.f));
             V vy=axis.cross(vx);
-            int segments=close?10:near?8:6;
+            int segments=close?10:near?8:fast?5:6;
             bool sculpt=near && d.dot(d)>144;
             int cuts=sculpt?4:1;
             V p[10],q[10],n[10],spoke[10];

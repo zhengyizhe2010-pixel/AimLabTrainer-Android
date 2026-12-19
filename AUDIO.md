@@ -1,5 +1,18 @@
 # Courtyard · sound credits
 
+## Version 2.70
+
+Four CC0 recordings from The Free Firearm Sound Library by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney are used as edited layers in the Android mix. The sources, licensing and authors are documented in [the sound collection](https://opengameart.org/content/the-free-firearm-sound-library) and [the distributor's credits](https://github.com/euuuuuuan/fatal-funnel-public/blob/main/CREDITS.md). Source files were checked before trimming.
+
+| Source | Original SHA-256 |
+| --- | --- |
+| rifle_556.mp3 | 2eb88ec445f9f16aa1390c31c55022be09a066b7c7de733c0401b09c23fa01ad |
+| rifle_762.mp3 | fe6666832d7e4ae52bdb23565181a077e7afb763e9ca06ad24c18b4a58ff91a2 |
+| smg_9mm.mp3 | e653d95a467177a0e6c8de2f2b682538889b5873bbb9dc06cfca5e99f6231d04 |
+| shotgun_12ga.mp3 | 2deb32f2270dda854a8fd2f421855c896601577d9c8d64c0c602bdd26752187e |
+
+FieldClips.py stores short mono excerpts only. field_mix.py renders the stereo attacks, three different environment tails and an original metal landing cue. The two parts of the pre-existing reload sound are played separately. Slot 7 remains unchanged. In the local Studio edition the same mix process is applied to the four user-supplied cue variants offline.
+
 ## Version 2.60
 
 In the standalone build B3 and L6 use two additional edits of the CC0 sources credited below. The B3 cut has a shorter tail. L6 uses a slower resample, a filtered layer and a delayed reflection. Both receive separate stereo mixes at build time. The Unreal source reuses the two base cues. No private recordings are included in the repository.

@@ -79,6 +79,8 @@ struct Batch {
     void upload(const Scene& scene,bool fixed=false){
         vertices.clear();
         for(auto& s:scene.solids)expand(s);
+        if(vertices.capacity()<vertices.size()+scene.triangles.size())
+            vertices.reserve(vertices.size()+scene.triangles.size()+8192);
         for(auto& v:scene.triangles)vertices.push_back({v.p,v.n,rgb(v.tint&0xffffffu),float(v.tint>>24)});
         stream(fixed);
     }
@@ -626,8 +628,17 @@ struct Renderer {
     // Dynamic silhouettes use a smaller separate depth map. Re-baking the
     // buildings on every frame is deliberately avoided on mobile GPUs.
     GLuint sunTex=0,sunFbo=0,motionTex=0,motionFbo=0;
+    float lastCast=-100;
+    int lastPassSite=-1;
+    bool lastExternal=false;
     void castMoving(const UI& ui){
-        if(!ui.cfg.quality||currentSite==1)return;
+        if(!ui.cfg.quality||currentSite==1){lastPassSite=-1;return;}
+        // Reuse just the previous depth pass above 100 Hz. The actors, effects
+        // and input are still rendered on every frame. Never reuse across maps.
+        float interval=ui.cfg.rate>=4?1.55f/fpsLimit(ui.cfg.rate):0;
+        if(interval>0&&lastPassSite==currentSite&&lastExternal==ui.thirdPerson()&&
+           ui.visualTime>=lastCast&&ui.visualTime-lastCast<interval&&ui.clock>.04f)return;
+        lastPassSite=currentSite;lastCast=ui.visualTime;lastExternal=ui.thirdPerson();
         glActiveTexture(GL_TEXTURE0+3);glBindTexture(GL_TEXTURE_2D,0);
         glBindFramebuffer(GL_FRAMEBUFFER,motionFbo);
         glViewport(0,0,1536,1536);glClear(GL_DEPTH_BUFFER_BIT);
@@ -759,7 +770,7 @@ struct Renderer {
             staticWorld=geometry.solids;room.upload(geometry,true);
             ui.setWorld(staticWorld);bakeSun();
         }else if(ui.walls.empty())ui.setWorld(staticWorld);
-        geometry.targets(ui,true);targets.upload(geometry);
+        geometry.targets(ui,true,float(sx)/sy);targets.upload(geometry);
         geometry.handheld(ui,false);weapon.upload(geometry);
         if(ui.thirdPerson()){
             geometry.solids.clear();geometry.triangles.clear();

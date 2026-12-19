@@ -1,4 +1,4 @@
-name: AimLab 2.60 Movement, live free camera and seven loadouts
+name: AimLab 2.70 Stride, magazine exchange, brass, scene audio and up to 144 Hz
 on:
   push:
     branches: [ue5-prototype]
@@ -30,12 +30,12 @@ jobs:
           STUDIO_KIT=1 bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimLabTrainer-v2.60-Studio
-          path: AndroidPreview/out/AimLabTrainer-v2.60-Studio.apk
+          name: AimLabTrainer-v2.70-Studio
+          path: AndroidPreview/out/AimLabTrainer-v2.70-Studio.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Studio-2.60-OfflineMixer
+          name: Studio-2.70-OfflineMixer
           path: AndroidPreview/out/mix-kit/
           if-no-files-found: error
       - name: Test the standard audio ARM64 package on a fresh Android 15 emulator

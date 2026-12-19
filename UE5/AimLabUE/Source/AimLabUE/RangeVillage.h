@@ -64,6 +64,25 @@ inline V slideTown(V p,V next,float pad){
     if(passable({p.x,next.y,0},pad))p.y=next.y;
     return p;
 }
+// A stride starts at heel strike. During support the foot travels opposite
+// the body so it stays planted. The return phases lift the heel before the toe.
+struct StepPose {
+    float fore=0,rise=0,tilt=0,arm=0;
+    StepPose(float radians,float side,float run,float length){
+        float cycle=radians/Tau+(side>0?.5f:0.f);
+        cycle-=std::floor(cycle);
+        float stance=.565f-.215f*run;
+        float swing=cap((cycle-stance)/(1-stance),0,1);
+        float lift=std::sin(swing*Tau*.5f);
+        float forward=cap(cycle/stance,0,1);
+        float ease=swing*swing*(3-2*swing);
+        fore=(1.f-2*forward+2*ease)*length;
+        rise=lift*(1.33f-.65f*swing)*(11.5f+16.8f*run);
+        tilt=.15f*std::max(0.f,1-forward*5)-lift*(1.12f-swing)*(.75f+.49f*run)
+               +.18f*std::max(0.f,(swing-.78f)/.22f);
+        arm=std::cos((cycle+.07f)*Tau);
+    }
+};
 struct Runner {
     V p,goal;
     int hp=100;
@@ -84,13 +103,14 @@ struct RunRig {
     explicit RunRig(const Runner& r){
         float wave=std::sin(r.stride),up=std::cos(r.stride),flight=cap(r.z/51,0,1);
         float driving=cap(r.groundSpeed/312,0,1.34f);
-        float amount=(.26f+.74f*driving)*(1-flight*.76f);
+        float run=cap((r.groundSpeed-174)/200,0,1);
+        float amount=cap(driving*1.22f,.24f,1.05f)*(1-flight*.76f);
         float settle=r.landing, lean=.062f+.115f*driving+.15f*settle;
         axes=Axes::rotation(r.angle);
-        body=axes.local(Axes::rotation(.255f*wave*amount+.14f*r.scan,-lean-.10f*flight-.32f*r.struck,
-                .079f*wave*amount-.215f*r.turn));
+        body=axes.local(Axes::rotation(0,-lean-.10f*flight-.32f*r.struck,
+                .019f*wave*amount-.133f*r.turn));
         V base=r.base();
-        waist=base+axes.apply({-4*settle,2.7f*wave*amount+3*r.turn,90+3.4f*std::sin(2*r.stride)*amount-flight*8-11*settle});
+        waist=base+axes.apply({-4*settle,1.16f*wave*amount+2*r.turn,90-2.16f*std::cos(2*r.stride)*amount-flight*8-11*settle});
         chest=waist+body.u*41;
         helmet=chest+body.u*14+axes.u*17+axes.f*(5.2f+driving)+axes.r*1.4f*r.scan;
         parts[0]={helmet-body.u*3,helmet+body.u*6,14,HelmetZone};
@@ -98,13 +118,19 @@ struct RunRig {
         parts[2]={waist,waist+body.u*19,16,BeltZone};
         for(int i=0;i<2;i++){
             float s=i?1.f:-1.f;
-            float reach=wave*s*amount, raise=std::max(0.f,up*s)*amount;
+            StepPose step(r.stride,s,run,33+4*run);
+            float reach=step.arm*amount;
+            float swing=step.rise*amount;
             V shoulder=chest+body.r*(s*20.8f)+body.u*(7+1.8f*reach);
             V elbow=shoulder+axes.apply({-reach*23-4,5*s-reach*1.7f,-28+std::abs(reach)*7+settle*3});
-            hand[i]=elbow+axes.apply({23.f-6*reach,-s*(9-6*reach),9-reach*19+flight*12+2.7f*up*s});
-            V hip=waist+axes.apply({-s*wave*6,s*9,0});
-            V knee=base+axes.apply({10+reach*23+flight*16+settle*13,s*(12+settle*4),47+15*raise+flight*(13-12*s)-settle*4});
-            foot[i]=base+axes.apply({reach*32-4-raise*14+flight*(s*24-12),s*(10+4*settle),8+raise*24+flight*21});
+            hand[i]=elbow+axes.apply({20.f-6*reach+3*run,-s*(8-5*reach),4+run*8-reach*18+flight*12+2.23f*up*s});
+            V hip=waist+axes.apply({0,s*9,0});
+            foot[i]=base+axes.apply({step.fore*amount-3+flight*(s*24-12),s*(10+4*settle),8+swing+flight*21});
+            V span=foot[i]-hip;
+            float long2=std::max(1.f,span.dot(span));
+            V pole=axes.f-span*(axes.f.dot(span)/long2);
+            float flex=std::sqrt(std::max(.1f,44.6f*44.6f-.25f*long2)/std::max(.02f,pole.dot(pole)));
+            V knee=(hip+foot[i])*.5f+pole*flex+axes.r*(s*1.8f);
             parts[3+i*4]={shoulder,elbow,9,ArmZone};
             parts[4+i*4]={elbow,hand[i],7,ArmZone};
             parts[5+i*4]={hip,knee,11,LegZone};

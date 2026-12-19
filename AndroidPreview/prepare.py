@@ -115,3 +115,6 @@ for i,clip in enumerate(bonus,10):
             sample=dry*.62+low*.54+(.22*source_pcm[j-514] if j>=514 else 0)
         cut.extend(struct.pack('<h',int(max(-1,min(1,sample))*30600)))
     save(i+2,mix_court(i+2,cut,pcm(reloadBytes)),2)
+from field_mix import accessories, layer
+layer(sounds, sounds, (0,6,8,9,10,11,12,13))
+accessories(sounds)

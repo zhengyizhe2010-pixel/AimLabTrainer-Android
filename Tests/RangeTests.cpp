@@ -170,9 +170,18 @@ int main(){
     assert(fx.lastFX().pose.muzzle.y==initial.pose.muzzle.y);
     assert(fx.lastFX().impact.y==initial.impact.y && fx.heat()==0);
     Scene items;items.handheld(fx);
-    size_t spent=items.solids.size();
-    fx.advance(.25f);fx.advance(.25f);items.handheld(fx);
-    assert(spent==items.solids.size()+5);
+    auto& brass=fx.shells[0];
+    assert(fx.casingCursor==1&&brass.start.x==initial.pose.side.x);
+    assert(brass.at(brass.first*.5f).z>brass.floor+12);
+    assert(std::abs(brass.at(brass.first).z-brass.floor)<.005f);
+    assert(brass.at(brass.first+.5f*brass.h1).z>brass.floor+2);
+    assert(brass.at(brass.rest()+.7f).z==brass.floor);
+    for(int j=0;j<6;j++)fx.advance(.23f);
+    assert((fx.sounds&Tink)!=0&&brass.rang);
+    fx.launchFlight();items.targets(fx);
+    int pieces=0;
+    for(auto& v:items.solids)if((v.tint>>24)==(Brass>>24))pieces++;
+    assert(pieces>=2);fx.back();
     fx.act(ToggleFX);fx.start(Still,0);fx.pitch=-.48f;fx.emitPulse();
     assert(!fx.lastFX().plate && fx.lastFX().material>=0);
     assert(fx.heat()>0 && fx.heat()<.2f);
@@ -354,7 +363,13 @@ int main(){
     v.emitPulse();assert(v.count==1&&v.scars[0].target==-1&&!v.hits&&v.crowd[0].hp==100);
     v.start(Still,0);v.forward=1;v.right=.3f;v.advance(.22f);
     auto oldPose=v.upperBody();auto oldChest=v.chest();v.advance(.2f);
-    assert(oldPose.f.dot(v.upperBody().f)<.999f&&(oldChest-v.chest()).dot(oldChest-v.chest())>500);
+    assert(std::abs(oldPose.f.y)<.00001f&&std::abs(v.upperBody().f.y)<.00001f);
+    assert((oldChest-v.chest()).dot(oldChest-v.chest())>500);
+    assert(std::abs(v.upperBody().r.z)<.028f);
+    for(int j=0;j<48;j++){
+        v.look(5,0);v.advance(.013f);
+        assert(std::abs(v.upperBody().f.y)<1e-5f);
+    }
     v.act(ChooseGear);
     for(int g=0;g<equipmentCount;g++){
         v.open(Loadout);v.touch(2,0,1112,254+52*g);v.touch(2,2,0,0);
@@ -394,5 +409,26 @@ int main(){
     action.advance(.25f);assert(action.shots==1&&action.cells==45&&action.gun().held);
     action.firing=true;action.advance(.24f);assert(action.shots==3);
     std::puts("Sprint, crouch, timestamped slide, wall collision, active flight, B3, L6 and jagged impacts passed");
+    UI displayTest;displayTest.resize(1560,720);displayTest.act(Setup);
+    displayTest.touch(0,0,1150,271);displayTest.touch(0,2,1150,271);
+    assert(displayTest.cfg.rate==5&&fpsLimit(displayTest.cfg.rate)==144);
+    UI savedRate;assert(savedRate.restore(&displayTest.cfg,sizeof displayTest.cfg)&&savedRate.cfg.rate==5);
+    displayTest.cfg.rate=6;assert(!displayTest.cfg.valid());
+    for(int g=0;g<equipmentCount;g++){
+        UI re;re.cfg.gear=g;re.start(Mixed,0);re.cells=2;re.zoom=true;re.reload();
+        assert(!re.zoom&&re.refill>0);
+        float full=re.gun().fill;
+        re.refill=.7f*full;
+        auto old=re.exchange();assert(old.oldVisible&&old.oldShift.z<-.5f&&old.grip>.99f);
+        re.refill=.5f*full;
+        auto next=re.exchange();assert(next.newVisible&&next.newShift.z<-7&&next.oldShift.z<next.newShift.z);
+        re.refill=.306f*full;assert(re.exchange().newShift.z>next.newShift.z);
+        re.emitPulse();assert(!re.shots);
+        for(int n=0;n<90;n++)re.advance(1.f/120);
+        assert(!re.refill&&re.cells==re.gun().cells&&(re.sounds&Seat)&&!re.exchange().grip);
+        re.cells--;re.reload();re.switchTo((g+1)%equipmentCount);
+        assert(!re.refill&&!re.reloadProgress()&&re.cells==re.gun().cells);
+    }
+    std::puts("All seven animated reloads, two bounce phases, centred gait and 144Hz profile OK");
     std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

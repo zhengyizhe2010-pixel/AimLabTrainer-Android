@@ -3,7 +3,6 @@
     int knockouts=0,lastVictim=-1,receipts=0;
     Notice notices[10];
     uint32_t townSeed=0x70c12e25u;
-    float torsoTurn=0;
     float noise01(){
         townSeed=1664525u*townSeed+1013904223u;
         return float(townSeed>>8)/16777216.f;
@@ -98,7 +97,7 @@
             float ds=std::sqrt((next-r.p).dot(next-r.p));
             r.stay=ds<dt*50?r.stay+dt:0;
             if(r.stay>.13f){r.goal=r.p-stepDir*226;r.rethink=.63f;r.stay=-.28f;}
-            r.p=next;r.stride=std::remainder(r.stride+ds*.037f*r.tempo*(r.z>5?.44f:1.f),Tau);
+            r.p=next;r.stride=std::remainder(r.stride+ds*(.046f-.012f*cap((r.groundSpeed-170)/220,0,1))*r.tempo*(r.z>5?.44f:1.f),Tau);
         }
     }
     int selectRunner(V origin,V ray,float& range,int& region)const{
@@ -129,12 +128,10 @@
     }
     Axes upperBody()const{
         float t=screen==Inspect?0:speed*(1-.7f*focus);
-        float lateral=velocity.dot(Axes::rotation(yaw).r)/403;
-        float bob=std::sin(1.43f*walk);
         float air=screen==Inspect?0:cap(lift/50,0,1);
-        float shift=screen==Inspect?0:torsoTurn;
         float slide=screen==Inspect?0:slideMix,run=screen==Inspect?0:sprintMix;
-        return Axes::rotation(.166f*t*bob+run*.104f*bob-slide*.29f+.13f*lateral*t-shift*.29f,
-            -.115f*t-run*.136f+slide*.27f+.038f*t*std::cos(walk*2.86f)-.15f*air-.085f*(screen==Inspect?0:crouch),
-            slide*.218f-(.084f+.049f*run)*t*std::cos(walk*1.43f)-.17f*lateral*t+shift*.16f);
+        // Aiming turns the whole stance. No opposite pelvis/chest yaw cycles.
+        return Axes::rotation(-.23f*slide,
+            -.078f*t-run*.079f+slide*.27f+.013f*t*std::sin(walk*2)-.12f*air-.067f*(screen==Inspect?0:crouch),
+            slide*.218f-.016f*t*std::sin(walk));
     }

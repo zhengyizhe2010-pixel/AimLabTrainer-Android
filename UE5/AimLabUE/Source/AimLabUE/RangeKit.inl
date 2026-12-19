@@ -30,19 +30,12 @@
                 box({front-3,s*2.69f,-.88f},{5.8f,.41f,.57f},stripe);
             }
             if(winter){
-                bevel(2.6f,12.6f,7.78f,12.53f,-9.18f,grip);
-                bevel(1.28f,13.2f,8.64f,1.96f,-15.4f,coat);
-                bevel(4,12,8.05f,1.22f,-6.37f,gunmetal);
                 for(float s:{-1.f,1.f}){
-                    for(int j=0;j<4;j++)box({4.34f+2.2f*j,s*3.92f,-10.4f},{.96f,.39f,6.47f},gunmetal);
                     rod({19,s*2.5f,-1.18f},{38,s*2.48f,-2.7f},1.27f,black);
                     box({19,s*2.49f,-1.87f},{3.86f,1.8f,2.1f},iron);
                 }
                 for(int j=0;j<6;j++)barrel(41+j*.75f,41.31f+j*.75f,1.55f,1.1f,iron);
             }else{
-                box({-8.66f,0,-8.94f},{7.41f,4.67f,11.72f},grip,Axes::rotation(0,.17f));
-                box({-7.66f,0,-14.53f},{7.95f,4.92f,1.51f},coat,Axes::rotation(0,.17f));
-                for(int j=0;j<6;j++)box({-8.37f,0,-6.f-1.31f*j},{6.85f,4.86f,.37f},black,Axes::rotation(0,.17f));
                 bar({2.3f,0,-9.91f},{12.32f,0,-3.04f},2.51f,1.52f,coat);
                 bevel(14,26,5.89f,2.23f,-1.51f,grip);
                 for(int j=0;j<5;j++)barrel(tip-4.1f+.8f*j,tip-3.73f+.8f*j,1.86f,1.1f,black);

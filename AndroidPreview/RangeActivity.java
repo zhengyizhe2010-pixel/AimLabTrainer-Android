@@ -55,7 +55,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     }
     private SharedPreferences prefs;
     private SoundPool audio;
-    private final int[] effects = new int[14];
+    private final int[] effects = new int[19];
     private int m4Take,akTake;
     private long game;
     private long previous;
@@ -65,6 +65,28 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     private volatile int target = 60, quality = 2;
     private final java.util.Random variation = new java.util.Random();
     private int appliedRate, appliedQ = -1, screenW, screenH;
+    private int activeCap, pressure, headroom, scaleStep;
+    private volatile int drawn;
+    private int firstFrame;
+    private long windowStart;
+    private boolean refit;
+    // Measure frames completed on the GL thread, never just vsync callbacks.
+    // High-refresh HD starts at native resolution. At most two downshifts are
+    // allowed on large screens and changes are spaced out to avoid oscillation.
+    private void adjustResolution(long now, int h) {
+        if (windowStart==0) {windowStart=now;firstFrame=drawn;return;}
+        if (quality!=2 || target<120 || h<=1080 || now-windowStart<1_500_000_000L) return;
+        float delivered=(drawn-firstFrame)*1e9f/(now-windowStart);
+        firstFrame=drawn;windowStart=now;
+        float refresh=view.getDisplay()!=null?view.getDisplay().getRefreshRate():target;
+        float expected=Math.min(target,refresh>1?refresh:target);
+        if(expected<88)return;
+        pressure=delivered<expected*.91f?pressure+1:0;
+        headroom=delivered>expected*.985f?headroom+1:0;
+        if (pressure>=2 && scaleStep<2){scaleStep++;refit=true;}
+        else if (headroom>=7 && scaleStep>0){scaleStep--;refit=true;}
+        if (refit){pressure=headroom=0;windowStart=0;}
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -77,7 +99,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         game = create(data);
         AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-        audio = new SoundPool.Builder().setMaxStreams(12).setAudioAttributes(attrs).build();
+        audio = new SoundPool.Builder().setMaxStreams(24).setAudioAttributes(attrs).build();
         for (int i = 0; i < effects.length; ++i) {
             try (AssetFileDescriptor afd = getAssets().openFd(i + ".wav")) {
                 effects[i] = audio.load(afd, 1);
@@ -116,7 +138,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         loading.setGravity(Gravity.CENTER);
         loading.setBackgroundColor(0xff0e1d28);
         loading.setClickable(true);
-        loadingLine("A I M L A B     /     2.60",15,0xff6cede0);
+        loadingLine("A I M L A B     /     2.70",15,0xff6cede0);
         loadingLine("松湾靶场",32,0xfff9f7ee);
         loadingLine("正在载入场景…",15,0xffb9c9d0);
         stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
@@ -136,7 +158,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     }
     @Override public void onBackPressed() { view.queueEvent(() -> input(game,0,5,0,0,0)); }
     @Override protected void onResume() {
-        super.onResume(); running = true; due = 0; appliedRate = 0;
+        super.onResume(); running = true; due = 0; appliedRate = 0; windowStart=0;
         view.onResume();
         Choreographer.getInstance().postFrameCallback(this);
     }
@@ -158,14 +180,23 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     @Override public void doFrame(long now) {
         if (!running) return;
         int w = view.getWidth(), h = view.getHeight();
-        if (w > 0 && h > 0 && (quality != appliedQ || w != screenW || h != screenH)){
-            appliedQ = quality; screenW=w; screenH=h;
-            float scale = appliedQ == 0 ? .62f : appliedQ == 1 ? .80f : 1f;
+        if (quality!=appliedQ || activeCap!=target || w!=screenW || h!=screenH){
+            scaleStep=0;pressure=0;headroom=0;windowStart=0;refit=true;
+        }else adjustResolution(now,h);
+        if (w>0 && h>0 && refit){
+            refit=false;appliedQ=quality;screenW=w;screenH=h;activeCap=target;
+            float high=Math.min(1f,Math.max(1080f/h,1f-.1125f*scaleStep));
+            float scale=appliedQ==0?.62f:appliedQ==1?.80f:high;
             view.getHolder().setFixedSize(Math.round(w*scale),Math.round(h*scale));
-            appliedRate = 0;
+            appliedRate=0;
         }
         if (target != appliedRate && view.getHolder().getSurface().isValid()) {
             appliedRate=target; due=0;
+            WindowManager.LayoutParams lp=getWindow().getAttributes();
+            float preferred=appliedRate>=90?appliedRate:0;
+            if (lp.preferredRefreshRate!=preferred) {
+                lp.preferredRefreshRate=preferred;getWindow().setAttributes(lp);
+            }
             if (Build.VERSION.SDK_INT >= 30) {
                 try { view.getHolder().getSurface().setFrameRate(appliedRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT); }
                 catch (IllegalArgumentException | IllegalStateException ignored) { }
@@ -208,7 +239,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         if (!ready) return;
         long now = System.nanoTime();
         float dt = previous==0 ? 0f : (now-previous)*1e-9f; previous=now;
-        int info=drawFrame(game,dt);
+        int info=drawFrame(game,dt);drawn++;
         // One completed buffer swap before dismissing the loading screen.
         if (framesReady<2 && ++framesReady==2) {
             runOnUiThread(() -> {
@@ -217,16 +248,20 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
             });
         }
         quality=(info>>8)&3; target=info>>>16;
-        for (int i=0; i<6; i++){
+        for (int i=0; i<8; i++){
             if ((info & (1<<i))==0) continue;
             int gear=(info>>10)&7;
-            int clip=i;
+            int clip=i>=6?8+i:i;
             if(i==0 && gear==2) clip=7;
             if(i==0 && gear>=3) clip=gear+7;
             if(i==0 && gear==0) clip=((m4Take++ & 1)==0 ? 0 : 9);
             if(i==0 && gear==1) clip=((akTake++ & 1)==0 ? 6 : 8);
-            float level=(i==0 ? (gear==1 ? .68f:.79f) : .43f);
-            float pitch=(i==0 ? .982f+variation.nextFloat()*.036f : 1f);
+            float level=(i==0 ? (gear==1 ? .68f:.77f) : i==6 ? .18f : i==7 ? .58f : .43f);
+            float pitch=(i==0 ? .982f+variation.nextFloat()*.036f : i==6?.9f+variation.nextFloat()*.2f:1f);
+            if(i==0 && gear!=2){
+                int tail=16+((info>>13)&3);
+                if(tail<effects.length && effects[tail]!=0)audio.play(effects[tail],.36f,.36f,0,0,pitch);
+            }
             if (effects[clip]!=0) audio.play(effects[clip],level,level,i==0?2:1,0,pitch);
         }
         save();

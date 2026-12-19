@@ -37,7 +37,7 @@ struct Axes {
 enum Mode { Still, Strafe, Reflex, Mixed, Modes };
 enum Control { Stick, Pulse, Focus, Jump, Duck, Charge, Arsenal, Swap, LeftFire, ChangeView, Showcase, Spectator, Controls };
 enum Screen { Live, Pause, Options, Edit, Loadout, Sessions, Results, Inspect, Flight };
-enum Sound { Emit=1, Ping=2, Center=4, Recharge=8, Select=16, Finished=32 };
+enum Sound { Emit=1, Ping=2, Center=4, Recharge=8, Select=16, Finished=32, Tink=64, Seat=128 };
 #include "RangeVillage.h"
 struct Device { const char* name; int cells; float interval,fill,bounce; bool held; uint32_t accent; };
 inline const Device& device(int kind) {
@@ -52,7 +52,7 @@ inline const Device& device(int kind) {
     };
     return list[kind];
 }
-inline int fpsLimit(int i) {constexpr int fps[]={30,45,60,90,120};return fps[i];}
+inline int fpsLimit(int i) {constexpr int fps[]={30,45,60,90,120,144};return fps[i];}
 struct Button {float x,y,scale,alpha; int visible;};
 struct Layout {
     Button key[Controls]={
@@ -88,7 +88,7 @@ struct Profile {
     Layout layouts[3];
     int townBest[Modes][2]={};
     bool valid() const {
-        if(format!=0x414c3430u || joystick<50 || joystick>210 || skinId<0 || skinId>=OutfitCount || site<0 || site>2 || quality<0 || quality>2 || rate<0 || rate>4 ||
+        if(format!=0x414c3430u || joystick<50 || joystick>210 || skinId<0 || skinId>=OutfitCount || site<0 || site>2 || quality<0 || quality>2 || rate<0 || rate>5 ||
            sensitivity<20 || sensitivity>200 || ads<15 || ads>150 || slot<0 || slot>2 || gear<0 || gear>=equipmentCount ||
            (sound&~1) || (showFps&~1) || (vfx&~1) || (third&~1)) return false;
         for(const auto& m:townBest) for(int n:m) if(n<0||n>1000000)return false;
@@ -155,21 +155,22 @@ struct Course {
     ShotFX events[maxFX];
     int displayed=0;
     float muzzleLength()const{return cfg.gear==2?15.9f:cfg.gear==1?50.f:cfg.gear==3?39.f:cfg.gear==4?59.f:cfg.gear==5?43.5f:cfg.gear==6?56.5f:47.f;}
+    #include "RangeReload.inl"
     Pose pose()const{
         if(thirdPerson())return externalPose();
         const bool pistol=cfg.gear==2,ak=cfg.gear==1;
-        float dip=refill>0?std::sin(Tau*.5f*refill/gun().fill):0;
+        float dip=reloadLift();
         float sway=std::sin(walk)*speed;
-        float rest=stow*30+dip*8+sprintMix*4.1f+slideMix*1.8f;
+        float rest=stow*30-dip*(pistol?12.5f:13.8f)+sprintMix*4.1f+slideMix*1.8f;
         float recoil=std::min(flare*13,1.f);
-        float x=(pistol?43:42)-recoil*2.1f;
-        float y=(pistol?14.4f:16.7f)*(1-focus)+sway*.57f;
+        float x=(pistol?43:42)-recoil*2.1f+dip*(cfg.gear==5?15.f:7.f);
+        float y=(pistol?14.4f:16.7f)*(1-focus)+sway*.49f+dip*(pistol?-2.5f:1.8f);
         float aimHeight=pistol?5.5f:(ak?6.9f:8.1f);
         float z=(-15.3f+.19f*std::sin(2.2f*visualTime)+.58f*sway)*(1-focus)-focus*aimHeight-rest;
         Pose v;
         v.root=eye()+view().apply({x,y,z});
-        v.frame=view().local(Axes::rotation((pistol?-.095f:-.15f)*(1-focus)+dip*.22f-.25f*sprintMix+.082f*slideMix,
-              .068f*(1-focus)+kick*.99f+dip*.37f,-.031f*(1-focus)-dip*.92f+recoil*.014f-.26f*sprintMix+.19f*slideMix));
+        v.frame=view().local(Axes::rotation((pistol?-.095f:-.15f)*(1-focus)-dip*.44f-.25f*sprintMix+.082f*slideMix,
+              .068f*(1-focus)+kick*.99f+dip*.132f,-.031f*(1-focus)-dip*1.04f+recoil*.014f-.26f*sprintMix+.19f*slideMix));
         v.muzzle=v.root+v.frame.apply({muzzleLength(),0,pistol?1.72f:1.1f});
         v.side=v.root+v.frame.apply({pistol?5.6f:8.2f,pistol?2.3f:2.9f,pistol?2.2f:1.7f});
         return v;
@@ -318,7 +319,7 @@ struct Course {
     int burst=0,salvo=0;
     float orbit=2.43f,inspectHeight=0,inspectionZoom=0;
     bool thirdPerson() const {return screen==Inspect || screen==Flight || (cfg.third && focus<.53f);}
-    V head() const {return pos+V{0,0,164+lift-crouch*53-slideMix*83-5*sprintMix+std::sin(walk*2)*speed*1.25f};}
+    V head() const {return pos+V{0,0,164+lift-crouch*53-slideMix*83-5*sprintMix-std::cos(walk*2)*speed*.86f};}
     V centre()const {return screen==Inspect?V{0,0,88+inspectionZoom*48}:head();}
     float bodyYaw()const{return screen==Inspect?.0f:yaw;}
     float bodyPitch()const{return screen==Inspect?-.24f:pitch;}
@@ -356,24 +357,24 @@ struct Course {
     void flipView(){cfg.third^=1;zoom=false;focus=0;dirty=true;sound(Select);}
     V chest()const{
         if(screen==Inspect)return {0,0,140.f+std::sin(visualTime*2.3f)*.28f};
-        float w=walk*1.43f,air=cap(lift/50,0,1);
-        V swing{speed*(6.3f+1.54f*std::sin(2*w))+air*4,
-                speed*3.9f*std::cos(w)+.014f*velocity.dot(Axes::rotation(yaw).r),
-                140+lift-47*crouch+(std::sin(w*2)*2.83f-2.66f)*speed-4*air+.44f*std::sin(visualTime*2.3f)};
-        swing=swing+V{6*sprintMix-23*slideMix,-9*slideMix,-75*slideMix-4*sprintMix};
+        float w=walk,air=cap(lift/50,0,1);
+        V swing{speed*(3.83f+.68f*std::sin(2*w))+air*4,
+                speed*1.07f*std::sin(w)+.0031f*velocity.dot(Axes::rotation(yaw).r),
+                140+lift-47*crouch+(-std::cos(w*2)*1.86f-1.78f)*speed-4*air+.32f*std::sin(visualTime*2.3f)};
+        swing=swing+V{4.13f*sprintMix-23*slideMix,-9*slideMix,-75*slideMix-3*sprintMix};
         return pos+Axes::rotation(yaw).apply(swing);
     }
     Pose externalPose()const{
         const bool pistol=cfg.gear==2,show=screen==Inspect;
-        float dip=!show&&refill>0?std::sin(Tau*.50f*refill/gun().fill):0;
+        float dip=reloadLift();
         float slope=cap(bodyPitch(),-.94f,.84f);
         float recoil=show?0:std::min(flare*13,1.f);
         Axes basis=Axes::rotation(bodyYaw(),0).local(upperBody());
-        slope-=show?0:speed*.22f*(firing?.24f:1.f)+sprintMix*.15f+slideMix*.15f;
+        slope-=show?0:speed*.116f*(firing?.24f:1.f)+sprintMix*.158f+slideMix*.15f;
         V anchor=chest()+basis.apply({4,pistol?7.8f:14.4f,7.37f});
         Pose v;
-        v.frame=basis.local(Axes::rotation(pistol?-.062f:-.105f,slope+.031f+recoil*.026f+dip*.24f,-dip*.63f-(show?0:sprintMix*.24f)));
-        v.root=anchor+v.frame.apply({(pistol?46.f:26.f)-recoil*2.7f-dip*8.f,.0f,-dip*6.4f});
+        v.frame=basis.local(Axes::rotation(pistol?-.062f:-.105f,slope+.031f+recoil*.026f+dip*.275f,-dip*.85f-(show?0:sprintMix*.24f)));
+        v.root=anchor+v.frame.apply({(pistol?46.f:26.f)-recoil*2.7f-dip*5.8f,-dip*5.3f,-dip*3.7f});
         v.muzzle=v.root+v.frame.apply({muzzleLength(),0,pistol?1.72f:1.1f});
         v.side=v.root+v.frame.apply({pistol?5.6f:8.2f,pistol?2.3f:2.9f,pistol?2.2f:1.7f});
         return v;
@@ -395,9 +396,10 @@ struct Course {
         m.radius=(mode==Reflex?61.f:55.f);
     }
     void start(int type,int duration) {
-        burst=0;burstPause=sideShift=torsoTurn=0;
+        burst=0;burstPause=sideShift=0;
         knockouts=receipts=0;lastVictim=-1;for(auto& entry:notices)entry=Notice{};
         displayed=0;for(auto& fx:events)fx=ShotFX{};
+        casingCursor=0;for(auto& shell:shells)shell=Shell{};
         count=cursor=0;mode=type;seconds=duration;clock=0;screen=Live;cancel();
         pos=velocity={};yaw=pitch=lift=liftSpeed=walk=speed=0;resetMotion();
         zoom=duck=record=bull=false;focus=crouch=kick=flare=hit=stow=refill=wait=0;
@@ -413,11 +415,10 @@ struct Course {
             if(dy>0)kick=std::max(0.f,kick-dy*gain*.90f);
             if(dx*sideShift<0)sideShift=std::copysign(std::max(0.f,std::abs(sideShift)-std::abs(dx*gain)),sideShift);
         }
-        torsoTurn=cap(torsoTurn+dx*gain,-.6f,.6f);
         yaw=std::remainder(yaw+dx*gain,Tau);
         pitch=cap(pitch-dy*gain*.90f,-1.22f,1.22f);
     }
-    void reload(){if(cells<gun().cells&&refill<=0){salvo=0;refill=gun().fill;sound(Recharge);}}
+    void reload(){if(cells<gun().cells&&refill<=0){salvo=0;zoom=false;refill=gun().fill;sound(Recharge);}}
     void nextLit(){
         marks[lit].visible=false;
         seed=seed*1664525u+1013904223u;
@@ -483,7 +484,7 @@ struct Course {
         kick+=delta;pitch+=delta;
         auto& shot=events[shots%maxFX];
         shot=ShotFX{};
-        shot.pose=pose();shot.birth=visualTime;shot.serial=shots;shot.gear=cfg.gear;shot.aim=focus;
+        shot.pose=pose();shot.birth=visualTime;shot.serial=shots;shot.gear=cfg.gear;shot.aim=focus;eject(shot);
         if(runner>=0){
             shot.impact=pt;shot.normal=ray*-1.f;shot.material=16;shot.plate=true;
         }else if(cursor!=oldCursor){
@@ -525,7 +526,13 @@ struct Course {
         yaw=std::remainder(yaw+lateral-sideShift,Tau);sideShift=lateral;
         float next=smooth(kick,0,relax,d);pitch=cap(pitch+next-kick,-1.22f,1.22f);kick=next;
         for(float* t:{&flare,&wait,&hit,&stow})*t=std::max(0.f,*t-d);
-        if(refill>0){refill=std::max(0.f,refill-d);if(!refill){cells=gun().cells;sound(Select);}}
+        shellAudio();
+        if(refill>0){
+            float prev=refill;refill=std::max(0.f,refill-d);
+            float seat=gun().fill*.234f;
+            if(prev>seat&&refill<=seat)sound(Seat);
+            if(!refill)cells=gun().cells;
+        }
         if(cfg.site==2)moveCrowd(d);
         else for(int i=0;i<5;i++) {
             auto& m=marks[i];place(i);

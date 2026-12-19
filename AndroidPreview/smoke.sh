@@ -51,7 +51,7 @@ sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.60-Studio.apk
+apk=out/AimLabTrainer-v2.70-Studio.apk
 sha256sum "$apk"
 adb install "$apk"
 app=com.aimlab.trainer.studio
@@ -218,6 +218,27 @@ PY
     take restart
     armory
     selected saved-loadout 320 566 65f3da mid
+    # Select the HD profile at both high-refresh caps using the real menu.
+    # These checks verify the controls, not a physical panel's refresh rate.
+    tap "$((w/2+366*h/720))" "$((119*h/720))"
+    sleep 3
+    tap "$((w-160*h/720))" "$((55*h/720))"
+    selected quality-hd 223 206 65f3da mid
+    tap "$((w/2+258*h/720))" "$((273*h/720))"
+    selected rate-120 223 273 65f3da mid
+    tap "$((w/2+370*h/720))" "$((273*h/720))"
+    selected rate-144 334 273 65f3da mid
+    tap "$((w/2+366*h/720))" "$((119*h/720))"
+    sleep 3
+    tap "$((w*839/1000))" "$((h/4))"
+    sleep 3
+    tap "$((w*875/1000))" "$((h*679/1000))"
+    sleep 2
+    tap "$((w*754/1000))" "$((h*698/1000))"
+    sleep 1
+    take reload
+    sleep 6
+    take reloaded
     adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
     if grep -E 'AimLab|com\.aimlab\.trainer\.studio' smoke/errors.txt; then exit 1; fi
     exit 0

@@ -29,7 +29,10 @@
         }
     }
     V wristPoint(bool left)const{
-        return !left?V{-3.97f,3.43f,-7.41f}:c.cfg.gear==2?V{-2.88f,-4.75f,-7.64f}:V{14.09f,-5.91f,-6.67f};
+        if(!left)return {-3.97f,3.43f,-7.41f};
+        V base=c.cfg.gear==2?V{-2.88f,-4.75f,-7.64f}:V{14.09f,-5.91f,-6.67f};
+        auto x=c.exchange();
+        return base*(1-x.grip)+x.grasp*x.grip+V{0,-5.6f,-3.6f}*std::sin(x.grip*Tau*.5f);
     }
     void sleeve(V wrist,V elbow,bool left){
         V u=unit(wrist-elbow);Axes b=aligned(u);
@@ -58,8 +61,15 @@
     void hands(){
         V r=wristPoint(false),l=wristPoint(true);
         if(!c.thirdPerson()){
-            sleeve(r,{-19,15,-25},false);
-            sleeve(l,c.cfg.gear==2?V{-15,-19,-27}:V{-3,-21,-23},true);
+            auto prop=c.pose();
+            auto elbowLocal=[&](V fixed,V eyeSpace){
+                V p=c.eye()+c.view().apply(eyeSpace)-prop.root;
+                V anchor={p.dot(prop.frame.f),p.dot(prop.frame.r),p.dot(prop.frame.u)};
+                float t=c.reloadLift();
+                return fixed*(1-t)+anchor*t;
+            };
+            sleeve(r,elbowLocal({-19,15,-25},{9,27,-31}),false);
+            sleeve(l,elbowLocal(c.cfg.gear==2?V{-15,-19,-27}:V{-3,-21,-23},{13,-26,-31}),true);
         }
         // A curved, tapered palm on the outside of the rear grip.
         Axes along{{0,1,0},{0,0,1},{1,0,0}};
@@ -72,11 +82,35 @@
                        {q-1.16f,-2.51f+.31f*i,z-.11f},{0,0,1},1.09f-i*.052f);
             pad({1.75f,4.81f,z},2.69f,.73f,1.48f,fingerPad,Axes::rotation(-.13f));
         }
-        float curl=(c.screen==Live&&c.firing)?.9f:0.f;
+        float curl=(c.screen==Live&&c.firing&&c.refill<=0)?.9f:0.f;
         fingerPath({.52f,3.78f,-2.83f},{3.45f,3.7f,-2.85f},{5.66f,2.8f-curl,-2.86f},
                    {6.84f-curl,1.6f-curl*1.7f,-2.67f},{0,0,1},1.02f);
         fingerPath({-2.5f,1.8f,-5.02f},{-3.46f,-1.06f,-3.45f},{-1.3f,-3.22f,-2.77f},
                    {1.69f,-3.07f,-2.19f},{0,0,1},1.33f,true);
+        const auto exchange=c.exchange();
+        if(exchange.grip>.001f){
+            // Palm follows the detachable prop. Fingers close around the front
+            // edge as contact is made, then fan out on the return to the stock.
+            float pinch=exchange.grip;
+            float span=c.magStyle().depth;
+            float w=c.magStyle().width*.47f;
+            V palm=l+V{-.28f,.38f,.61f};
+            skin(palm,along,hide,{{-3,.31f,.38f},{-2.4f,1.89f,2.19f},{-1.27f,2.27f,3.21f,.18f,.3f},
+                {1.25f,2.36f,3.95f,.39f,.49f},{3.31f,2.07f,3.98f,.57f,.65f},{4.2f,1.63f,3.47f,1,.78f},
+                {4.71f,.72f,2.74f,1.51f,.49f}},.65f);
+            for(int k=0;k<4;k++){
+                float z=3.27f-1.79f*k;
+                V a=palm+V{2,.31f,z};
+                V b=palm+V{w+1.06f,1.67f,z-.19f};
+                V d=palm+V{w+2.16f-pinch*.96f,3.3f+pinch*1.49f,z-.21f};
+                V e=palm+V{w+3.34f-pinch*3.52f,3.77f+pinch*(span-.42f),z-.53f};
+                fingerPath(a,b,d,e,{0,0,1},.99f-k*.045f);
+                pad(a+V{.31f,-1.99f,-.21f},2.44f,.67f,1.36f,fingerPad);
+            }
+            fingerPath(palm+V{.71f,.43f,2.1f},palm+V{-1.91f,1.67f,4.59f},
+                palm+V{-w-.79f,3.1f,4.78f},palm+V{-w-.75f,4.77f,3.05f},{0,0,1},1.34f,true);
+            return;
+        }
         if(c.cfg.gear==2){
             skin(l,along,hide,{{-1.74f,.18f,.22f},{-.5f,2,2.58f},{1,2.22f,3.1f,.24f,.36f},
                {3.12f,2,3.48f,.81f,1},{5.58f,1.65f,3.68f,1.3f,1.1f},{7,1.2f,2.79f,1.5f,1}},.77f);
