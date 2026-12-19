@@ -30,7 +30,7 @@ if [[ -z "${LOFT_KEYSTORE:-}" ]]; then
     keytool -genkeypair -keystore "$LOFT_KEYSTORE" -alias preview -keyalg RSA -keysize 2048 \
         -validity 10000 -storepass:env LOFT_STORE_PASS -keypass:env LOFT_STORE_PASS -dname "CN=AimLab Android Preview"
 fi
-apk="out/AimLabTrainer-v2.70-Studio.apk"
+apk="out/AimLabTrainer-v2.71-Studio.apk"
 if [[ "${STUDIO_KIT:-0}" = 1 ]]; then
     bash studio_kit.sh "$d/aligned.apk"
     python3 mix_assets.py "$d/aligned.apk" "$d/assets" "$d/sound.apk"
@@ -41,7 +41,7 @@ fi
 "$bt/apksigner" verify --verbose --print-certs "$apk"
 "$bt/zipalign" -c -P 16 4 "$apk"
 "$bt/aapt2" dump badging "$apk" > "$d/manifest.txt"
-grep -F "package: name='com.aimlab.trainer.studio' versionCode='270' versionName='2.70'" "$d/manifest.txt"
+grep -F "package: name='com.aimlab.trainer.studio' versionCode='271' versionName='2.71'" "$d/manifest.txt"
 grep -F "launchable-activity: name='com.aimlab.trainer.studio.RangeActivity'" "$d/manifest.txt"
 unzip -tq "$apk"
 sha256sum "$apk"

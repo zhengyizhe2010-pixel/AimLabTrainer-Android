@@ -23,7 +23,8 @@ def take(a,t):
     return a[i]+(a[i+1]-a[i])*(t-i)
 def layer(source,target,ids):
     target.mkdir(exist_ok=True)
-    carbine,heavy,compact,tail=takes()
+    # takes() contains signed S16LE bytes, never individual amplitude samples.
+    carbine,heavy,compact,tail=map(samples,takes())
     # Only the first event from each recording is used. One attack per shot.
     for slot in ids:
         src,channels=read(source/f'{slot}.wav')
@@ -45,6 +46,13 @@ def layer(source,target,ids):
                     direct*=.23+.77*math.exp(-(i-1550)/790)
                 reflection=take(trigger,(i-625-104*ch)*rate)*.114
                 out.append(limited(direct+blast+reflection))
+        for ch in (0,1):
+            data=out[ch::2]
+            bias=abs(sum(data)/len(data))
+            rms=math.sqrt(sum(x*x for x in data)/len(data))
+            hot=sum(abs(x)>.94 for x in data)/len(data)
+            if bias>.005 or rms<.01 or rms>.29 or hot>.01:
+                raise ValueError(f'Check mix {slot} channel {ch} bias={bias:.6f} rms={rms:.5f} hot={hot:.5f}')
         write(target/f'{slot}.wav',out)
 def accessories(target):
     action,channels=read(target/'3.wav')

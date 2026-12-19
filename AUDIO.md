@@ -1,6 +1,8 @@
 # Courtyard · sound credits
 
-## Version 2.70
+## Version 2.71
+
+The mixer decodes the source PCM as signed little-endian 16-bit values before interpolation. The build checks left and right channel bias, RMS and overload for all eight layered cues, including private replacements when supplied. Older 2.70 builds should be updated.
 
 Four CC0 recordings from The Free Firearm Sound Library by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney are used as edited layers in the Android mix. The sources, licensing and authors are documented in [the sound collection](https://opengameart.org/content/the-free-firearm-sound-library) and [the distributor's credits](https://github.com/euuuuuuan/fatal-funnel-public/blob/main/CREDITS.md). Source files were checked before trimming.
 

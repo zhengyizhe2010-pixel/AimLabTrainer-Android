@@ -1,8 +1,10 @@
-# AimLab Trainer 2.70 · 松湾小镇
+# AimLab Trainer 2.71 · 松湾小镇
 
-面向 Android 横屏设备的独立离线游戏。版本号 2.70，内部版本 270。三个原创场景共用同一套触控设置，所有计分和命中判定只在本游戏里进行。音效来源见[声音说明](../../AUDIO.md)。
+面向 Android 横屏设备的独立离线游戏。版本号 2.71，内部版本 271。三个原创场景共用同一套触控设置，所有计分和命中判定只在本游戏里进行。音效来源见[声音说明](../../AUDIO.md)。
 
-### 2.70 动作与高帧率
+### 2.71 动作与高帧率
+
+修复 2.70 里八段声音图层的采样解码问题。打包时分别检查左右声道的直流偏移、均方根电平和过载比例。使用同一签名即可从 2.60 或 2.70 Studio 直接更新。
 
 腰部在正常行走、横移和疾跑时与角色朝向保持一致。双脚交替落地，起步、提速和收步按移动距离过渡。肩肘与握持动作单独计算。七种装备都有可拆分的弹匣，按换弹键或弹匣清空后自动播放动画。弹壳从当前装备的位置抛出，在地面弹跳、滚动后停下，最多保留最近的 48 枚，18 秒后清理。
 
@@ -28,7 +30,7 @@
 | `UE5/AimLabUE` | `com.aimlab.trainer.ue5` | UE 5.8 C++ 工程，使用引擎的相机、实例化网格、灯光、HUD 和本地存档 |
 | `AndroidPreview` | `com.aimlab.trainer.studio` | 独立的 Android 试玩包，C++ / OpenGL ES 3.0 渲染，直接使用同一套玩法、布局和几何数据 |
 
-1.x 的包名为 `com.aimlab.trainer`，2.0 试玩版为 `com.aimlab.trainer.preview`，2.1 测试包为 `com.aimlab.trainer.courtyard`，2.2 为 `com.aimlab.trainer.courtyardfx`，2.3 为 `com.aimlab.trainer.vista`。2.37 为 `com.aimlab.trainer.flight`。2.70 沿用 2.40、2.50 和 2.60 的包名和存档，能读取旧布局、外观和两张原有地图的限时成绩。CI 默认使用临时测试签名，每次构建都会变更。覆盖安装要求包名、签名一致且版本号合适。
+1.x 的包名为 `com.aimlab.trainer`，2.0 试玩版为 `com.aimlab.trainer.preview`，2.1 测试包为 `com.aimlab.trainer.courtyard`，2.2 为 `com.aimlab.trainer.courtyardfx`，2.3 为 `com.aimlab.trainer.vista`。2.37 为 `com.aimlab.trainer.flight`。2.71 沿用 2.40、2.50 和 2.60 的包名和存档，能读取旧布局、外观和两张原有地图的限时成绩。CI 默认使用临时测试签名，每次构建都会变更。覆盖安装要求包名、签名一致且版本号合适。
 
 UE 工程目前是待 Unreal Build Tool 编译验证的源代码。仓库托管的 Android 工作流只生成独立试玩 APK。两个渲染器的光照、字体、材质和性能可能不同。
 
@@ -68,7 +70,7 @@ python BuildAndroid.py --engine "D:\Epic Games\UE_5.8"
 
 原生版在构建阶段使用 [Poly Haven 的 CC0 材质](https://polyhaven.com/license)，包含砖墙、灰泥、陶瓦、铺路石、木材、金属、亚麻、皮革、草地、混凝土、天空和枝叶。材质名、作者、原始链接和 SHA-256 见 [materials.json](../../AndroidPreview/materials.json)。角色、装备和建筑均在本项目中建模。场景通过贴图、法线、粗糙度、环境遮蔽和深度阴影形成表面细节。运行 APK 时不需要网络。
 
-## 2.70 的音频与签名
+## 2.71 的音频与签名
 
 独立版的庭院、靶馆和小镇各有独立的空间反射音。换弹开始和卡入、弹壳触地有独立提示音。公开构建自带标准音轨。M4 交替使用 0 和 9 号声音，AK 交替使用 6 和 8 号声音。P9 仍用 7 号声音。私人录音请保存在本地。四个替换音效采用 24 kHz、16 位双声道 PCM WAV 格式。
 
@@ -76,7 +78,7 @@ python BuildAndroid.py --engine "D:\Epic Games\UE_5.8"
 
 ```bash
 python3 mix_assets.py studio-unsigned.apk "$CUE_DIR" mix.apk
-java -cp ".:apksig.jar" StudioSign mix.apk AimLabTrainer-v2.70-Studio.apk "$LOFT_KEYSTORE"
+java -cp ".:apksig.jar" StudioSign mix.apk AimLabTrainer-v2.71-Studio.apk "$LOFT_KEYSTORE"
 ```
 
 ## 原生试玩与验证
@@ -89,7 +91,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -IUE5/AimLabUE/Source/AimLabU
 bash AndroidPreview/build.sh
 ```
 
-输出位于 `AndroidPreview/out/AimLabTrainer-v2.70-Studio.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
+输出位于 `AndroidPreview/out/AimLabTrainer-v2.71-Studio.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
 
 在带有 Mesa、Pillow 与 Noto Sans CJK 的 Linux 环境上，可进行离屏渲染测试。输出包含默认视角、开镜、墙面与靶面弹印等 PPM 画面。
 
