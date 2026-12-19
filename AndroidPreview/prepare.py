@@ -9,7 +9,7 @@ out = Path(sys.argv[1])
 source = Path(__file__).resolve().parents[1] / "UE5/AimLabUE/Source/AimLabUE"
 letters = sorted({ord(c) for h in source.glob("Range*") for c in h.read_text(encoding="utf-8") if ord(c) >= 127} | set(range(32, 127)))
 assert len(letters) <= 441, "Enlarge glyph atlas"
-(out / "Glyphs.java").write_text("package com.aimlab.trainer.flight;\n"
+(out / "Glyphs.java").write_text("package com.aimlab.trainer.studio;\n"
     "final class Glyphs { static final int[] LIST={" + ",".join(map(str, letters)) + "}; }\n")
 sounds = out / "assets"
 sounds.mkdir(exist_ok=True)
@@ -86,3 +86,8 @@ for k,duration in [(1,.19),(2,.28),(4,.08),(5,.58)]:
             v=sum(.26*math.sin(math.tau*f*(t-o))*math.exp(-(t-o)*9) for o,f in [(0,660),(.13,880),(.24,1320)] if t>=o)
         frames.extend(struct.pack("<h",int(21500*min(1,max(-1,v))*min(1,(duration-t)*90))))
     save(k,frames)
+
+# CI exercises both sample slots with the standard soundtrack.
+# A private build may supply its own short stereo cues at packaging time.
+for original,variant in ((6,8),(0,9)):
+    (sounds/f"{variant}.wav").write_bytes((sounds/f"{original}.wav").read_bytes())

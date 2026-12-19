@@ -242,7 +242,9 @@ struct Scene {
             bush(1307,y,59,118,132);
         }
     }
-    void hall(){
+    #include "RangeStudio.inl"
+    void hall(int site=0){
+        if(site==1){studio();return;}
         triangles.clear();solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
         // Keep grass outside the paved rectangle. A single horizon-sized quad
         // under the paving used to win depth tests on some mobile renderers.
@@ -398,7 +400,7 @@ struct Scene {
     void operatorMesh(const Course&);
     void gloveMesh(const Course&);
     // Art-directed view models, built in camera space. No game assets are imported.
-    void handheld(const Course& c){
+    void handheld(const Course& c,bool withOperator=true){
         triangles.clear();solids.clear();
         bool ak=c.cfg.gear==1,pistol=c.cfg.gear==2;
         const auto v=c.pose();root=v.root;frame=v.frame;
@@ -477,6 +479,22 @@ struct Scene {
             for(int j=0;j<3;j++)box({.75f,-2.848f,-.69f-.281f*j},{2.8f-.65f*j,.115f,.103f},bright);
             box({-1.32f-recoil*3,-2.92f,-.8f},{2.4f,.47f,.54f},gunmetal,Axes::rotation(0,-.32f));
             box({-1.32f-recoil*3,-3.21f,-.78f},{.4f,.12f,.28f},0xaf4e32);
+            // Inset side panels, enamel index marks and worn edge highlights.
+            for(float s:{-1.f,1.f}){
+                box({1.18f,2.81f*s,1.31f},{11.97f,.15f,1.04f},black);
+                box({.2f,2.914f*s,1.64f},{9.71f,.083f,.107f},iron);
+                box({1.03f,2.934f*s,1.22f},{6.09f,.072f,.42f},gunmetal);
+                for(int j=0;j<8;j++){
+                    float q=-2.83f+.59f*j;
+                    box({q,3.021f*s,1.25f},{.19f,.055f,.41f},j==0?0xb7b6aa:iron,Axes::rotation(0,.23f));
+                }
+                for(float q:{-5.62f,6.11f,10.07f}){
+                    tube({q,2.99f*s,1.39f},.89f,.32f,black,Axes::rotation(0,0,Tau/4));
+                    tube({q,3.14f*s,1.39f},.572f,.1f,iron,Axes::rotation(0,0,Tau/4));
+                    box({q,3.21f*s,1.39f},{.39f,.08f,.09f},black,Axes::rotation(0,.67f));
+                }
+                box({-7.79f,s*2.755f,2.51f},{2.54f,.119f,.219f},ak?0xe5b776:0x84bfc2);
+            }
             for(int i=0;i<(ak?6:3);i++){
                 float t=i*.188f;
                 box({9+(ak?5*t*t:0),0,-3-i*1.98f},{7.2f,4.56f,2.68f},grip,Axes::rotation(0,ak?t*.49f:.17f));
@@ -489,7 +507,13 @@ struct Scene {
             for(int j=0;j<3;j++)barrel(tip-4.8f+j*.68f,tip-4.44f+j*.68f,1.59f,1.1f,gunmetal);
             if(ak){
                 barrel(-9.56f,13.17f,2.8f,1.31f,gunmetal);
-                for(int i=0;i<6;i++)barrel(-8.38f+i*3.3f,-8.f+i*3.3f,2.92f,1.31f,iron);
+                for(int i=0;i<3;i++)barrel(-7.71f+i*6.24f,-7.41f+i*6.24f,2.91f,1.31f,gunmetal);
+                for(float s:{-1.f,1.f}){
+                    box({-1.67f,1.51f*s,3.7f},{13.23f,.43f,.34f},iron,Axes::rotation(0,0,-s*.71f));
+                    box({-3.35f,1.93f*s,3.31f},{9.96f,.28f,.58f},black,Axes::rotation(0,0,-s*.65f));
+                }
+                box({-9.57f,0,1.3f},{1.03f,3.08f,1.88f},black);
+                box({-10.16f,0,1.31f},{.29f,2.21f,1.22f},iron);
                 bevel(13,18,5.66f,5.65f,1.44f,black);
                 bevel(17,34,5.81f,4.58f,-.4f,walnut);
                 barrel(17.3f,32.67f,1.91f,2.55f,walnut);
@@ -521,10 +545,30 @@ struct Scene {
                 bevel(-1,6,5.4f,1.51f,4.62f,black);
                 for(float side:{-1.f,1.f}){
                     rod({1,side*2.64f,5.17f},{1,side*2.74f,9.41f},.79f,black);
-                    bar({1,side*2.68f,9.24f},{1,side*1.77f,10.52f},1.37f,.69f,gunmetal);
                     box({1.5f,side*2.68f,6.16f},{4,.86f,2.24f},gunmetal);
                 }
-                box({1,0,10.45f},{1.32f,3.76f,.62f},black);
+                for(int j=0;j<14;j++){
+                    auto arch=[](float i){float t=Tau*i/28.f;return V{1,2.69f*std::cos(t),9.21f+1.89f*std::sin(t)};};
+                    V p=arch(j),q=arch(j+1);
+                    rod(p,q,.765f,black);
+                    rod(p+V{-.34f,0,.03f},q+V{-.34f,0,.03f},.28f,iron);
+                    rod(p+V{.58f,0,0},q+V{.58f,0,0},.76f,gunmetal);
+                }
+                for(float s:{-1.f,1.f}){
+                    box({1.13f,s*2.81f,7.09f},{2.61f,.79f,3.62f},black);
+                    box({.46f,s*3.235f,7.49f},{.77f,.16f,1.41f},iron);
+                    box({-.21f,s*2.73f,6.16f},{.34f,.56f,.19f},0xaedbca);
+                    for(int j=0;j<6;j++){
+                        float q=16.33f+j*3.22f;
+                        box({q,s*2.791f,.01f},{2.32f,.19f,.78f},black,Axes::rotation(0,.08f));
+                        box({q,s*2.906f,.43f},{2.06f,.07f,.12f},iron,Axes::rotation(0,.08f));
+                    }
+                }
+                for(int j=0;j<11;j++){
+                    float a=Tau*j/11;
+                    box({1.21f+1.37f*std::cos(a),-3.69f,5.51f+1.37f*std::sin(a)},
+                        {.27f,.97f,.27f},iron,Axes::rotation(0,a));
+                }
                 tube({1.2f,-3.44f,5.51f},2.87f,1.47f,black,Axes::rotation(0,0,Tau/4));
                 bolt(1.2f,-4.24f,5.51f,1.73f);
                 box({-1.12f,0,4.91f},{.31f,3.4f,.81f},iron);
@@ -540,6 +584,13 @@ struct Scene {
                     box({q,-3.072f,1.23f},{.91f,.05f,.12f},bright);
                 }
                 for(int j=0;j<4;j++)box({28.46f+j*.71f,-2.936f,-1.01f},{.29f,.12f,2.19f},Timber|0x794429,Axes::rotation(0,-.18f));
+                for(float s:{-1.f,1.f}){
+                    box({25.13f,s*2.9f,1.09f},{12.16f,.074f,.173f},Timber|0x67341d);
+                    box({25.14f,s*2.929f,-1.96f},{12.27f,.13f,.128f},Timber|0xc07741);
+                }
+                for(float x:{13.21f,14.3f,15.39f,16.48f}){
+                    box({x,0,5.53f},{.34f,2.51f,.23f},black);
+                }
                 box({-12,0,3.49f},{5.4f,2.37f,1.14f},gunmetal);
                 for(int j=0;j<4;j++)box({-13.97f+j*1.31f,0,4.04f},{.67f,2.42f,.19f},black);
             }else{
@@ -549,7 +600,7 @@ struct Scene {
         }
         gloveMesh(c);
         root={};frame={};
-        if(external)operatorMesh(c);
+        if(external&&withOperator)operatorMesh(c);
         if(c.screen!=Inspect && c.screen!=Flight)for(const auto& fx:c.events)if(fx.serial)casing(fx,c.visualTime-fx.birth);
     }
 };

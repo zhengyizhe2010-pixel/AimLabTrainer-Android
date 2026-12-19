@@ -57,15 +57,34 @@ struct Layout {
         {.165f,.246f,.9f,.85f,1}
     };
 };
+struct Outfit {
+    const char* name;
+    int number;
+    uint32_t swatch,accent,visor;
+};
+constexpr int OutfitCount=6;
+inline const Outfit& outfit(int id){
+    static constexpr Outfit wardrobe[OutfitCount]={
+        {"夜巡", 7,0x445970,0xffb154,0xdf9421},
+        {"沙隼",12,0xcdac7c,0x68f4e2,0x13a1bc},
+        {"霜雪",19,0xdee9ed,0x66c9ff,0x3683ec},
+        {"赤焰",26,0xd54842,0xff8858,0xf85021},
+        {"青藤",31,0x53825c,0xc3e983,0x78bb34},
+        {"紫电",46,0x7758bf,0xef8efd,0xd937ec}
+    };
+    return wardrobe[id];
+}
 struct Profile {
-    uint32_t format=0x414c3237u;
-    int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0,vfx=1,third=1,skinId=0,joystick=135;
-    int best[Modes][2]={};
+    uint32_t format=0x414c3430u;
+    int quality=2,rate=2,sensitivity=100,ads=65,slot=0,gear=0,sound=1,showFps=0,vfx=1,third=1,skinId=0,joystick=135,site=0;
+    int best[Modes][2]={},insideBest[Modes][2]={};
+    int& high(int scene,int m,int t){return (scene?insideBest:best)[m][t];}
     Layout layouts[3];
     bool valid() const {
-        if(format!=0x414c3237u || joystick<50 || joystick>210 || (skinId&~1) || quality<0 || quality>2 || rate<0 || rate>4 ||
+        if(format!=0x414c3430u || joystick<50 || joystick>210 || skinId<0 || skinId>=OutfitCount || (site&~1) || quality<0 || quality>2 || rate<0 || rate>4 ||
            sensitivity<20 || sensitivity>200 || ads<15 || ads>150 || slot<0 || slot>2 || gear<0 || gear>2 ||
            (sound&~1) || (showFps&~1) || (vfx&~1) || (third&~1)) return false;
+        for(const auto& m:insideBest) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& m:best) for(int n:m) if(n<0||n>1000000)return false;
         for(const auto& l:layouts) for(const auto& k:l.key)
             if(!(k.x>=0 && k.x<=1 && k.y>=0 && k.y<=1 && k.scale>=.59f &&
@@ -240,7 +259,7 @@ struct Course {
     }
     const Device& gun() const {return device(cfg.gear);}
     int accuracy() const {return shots?(int)std::round(100.0*hits/shots):0;}
-    int best() const {return seconds?cfg.best[mode][seconds==60]:0;}
+    int best() const {return seconds?(cfg.site?cfg.insideBest:cfg.best)[mode][seconds==60]:0;}
     int remaining() const {return int(std::ceil(std::max(0.f,float(seconds)-clock)));}
     // Free camera owns separate coordinates. The player and round stay put.
     V flightEye,flightVelocity;
@@ -249,9 +268,10 @@ struct Course {
     bool cleanView=false;
     void launchFlight(bool aerial=false){
         cancel();flightVelocity={};vertical=0;cleanView=false;
-        flightYaw=aerial?.33f:yaw;
-        flightPitch=aerial?-.65f:-.21f;
-        flightEye=aerial?V{-986,-613,1510}:head()-Axes::rotation(yaw).f*374+V{0,0,153};
+        flightYaw=aerial?(cfg.site?.26f:.33f):yaw;
+        flightPitch=aerial?(cfg.site?-.24f:-.65f):-.21f;
+        flightEye=aerial?(cfg.site?V{-567,-485,416}:V{-986,-613,1510}):head()-Axes::rotation(yaw).f*374+V{0,0,153};
+        if(!aerial&&cfg.site){flightEye.x=std::max(flightEye.x,-606.f);flightEye.y=cap(flightEye.y,-898,898); }
         screen=Flight;
     }
     void flyStep(float dt){
@@ -423,7 +443,7 @@ struct Course {
     void finish(){
         screen=Results;cancel();sound(Finished);
         if(seconds && score>best()){
-            cfg.best[mode][seconds==60]=score;dirty=true;record=true;
+            cfg.high(cfg.site,mode,seconds==60)=score;dirty=true;record=true;
         }
     }
     void advance(float dt){

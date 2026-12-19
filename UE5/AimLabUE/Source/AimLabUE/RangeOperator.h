@@ -184,8 +184,8 @@ struct OperatorBody {
         }
         V patch=panel+V{-5.42f,0,10.4f};
         pad(patch,2.31f,14.43f,8.5f,carbon);
-        m.digit(patch+V{-1.27f,-2.62f,0},5.93f,c.cfg.skinId?1:0,0xd7d4b4,false);
-        m.digit(patch+V{-1.27f,2.62f,0},5.93f,c.cfg.skinId?2:7,0xffbb54,false);
+        m.digit(patch+V{-1.27f,-2.62f,0},5.93f,outfit(c.cfg.skinId).number/10,0xd7d4b4,false);
+        m.digit(patch+V{-1.27f,2.62f,0},5.93f,outfit(c.cfg.skinId).number%10,0xffbb54,false);
         V radio=p+V{-8,18.34f,4};
         pad(radio,10.3f,6.4f,16.64f,rubber);
         V cord=radio+V{2,1,8};
@@ -203,7 +203,7 @@ struct OperatorBody {
         skin(neck,{},edge,{{-6,9,10},{-5,12,12},{-2.8f,11.55f,11.7f},{-1,12.7f,12},
             {1,11.4f,10.4f},{3,10.02f,10}},1,.88f);
         V save=m.root; Axes old=m.frame;
-        if(c.cfg.skinId){
+        if(c.cfg.skinId==1||c.cfg.skinId==2||c.cfg.skinId==4){
             skin(neck,{},shirt,{{-9,11,12},{-7.5f,14.12f,15.5f},{-6,14,15.3f},{-5.14f,12.69f,14.08f},
                {-3.2f,14,14.9f},{-2.73f,13,13.7f},{-1.89f,13.5f,14.43f},{.8f,11,12.67f},{2.37f,10.72f,11.54f}},.9f,1.49f,24);
             cloth(neck+V{.5f,-12,-3},neck+V{11,-11,-21},4.8f,2.4f,shirt,.68f,.94f);
@@ -254,33 +254,11 @@ struct OperatorBody {
             m.rod({-6.2f,s*7.33f,10.2f},{-3.4f,s*8.72f,2.17f},.98f,band);
             m.rod({-3.4f,s*8.72f,2.17f},{7.2f,s*6.5f,1.82f},.79f,edge);
         }
+        headwear();
         m.root=save;m.frame=old;
     }
     #include "RangeGloves.inl"
-    // The sand outfit also has a wrapped collar and a turquoise visor.
-    void style(size_t firstPoint,size_t firstSolid){
-        if(!c.cfg.skinId)return;
-        auto dye=[](uint32_t& col){
-            switch(col){
-                case shirt:col=Fabric|0xd1b783;break;
-                case shirtFold:col=Fabric|0x806342;break;
-                case pants:col=Fabric|0xad9368;break;
-                case web:col=Fabric|0x807254;break;
-                case bag:col=Fabric|0x72664a;break;
-                case trim:col=Fabric|0xd4b889;break;
-                case helmet:col=Fabric|0xd7ba88;break;
-                case edge:col=Fabric|0x584b38;break;
-                case hide:col=Leather|0x987958;break;
-                case welt:col=Fabric|0xd2b587;break;
-                case fingerPad:col=Rubber|0x493e30;break;
-                case boot:col=Leather|0x725836;break;
-                case Visor|0xa86818:col=Visor|0x13a1bc;break;
-                case 0xf0a448:case 0xf4aa46:case 0xffbb54:col=0x64e0dc;break;
-            }
-        };
-        for(size_t i=firstPoint;i<m.triangles.size();i++)dye(m.triangles[i].tint);
-        for(size_t i=firstSolid;i<m.solids.size();i++)dye(m.solids[i].tint);
-    }
+    #include "RangeWardrobe.inl"
     void build(){
         m.root=origin;m.frame=yaw;
         V shoulders=toLocal(c.chest());
@@ -290,7 +268,7 @@ struct OperatorBody {
            {7,13.85f,17.81f},{10,11,15}},.79f,.41f);
         cloth(hip,shoulders,10.75f,15.2f,shirt,1.16f,.54f);
         V mid=shoulders+V{-1.3f,0,-14};
-        armor(mid);
+        armor(mid);tailoring(shoulders,hip);
         skin(hip,{},edge,{{5,14.5f,18.59f},{5.25f,15.8f,19.54f},
              {11.37f,15.96f,19.52f},{12,15,18.8f}},.78f);
         for(int i=-3;i<=3;i++){

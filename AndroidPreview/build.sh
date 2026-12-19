@@ -30,12 +30,18 @@ if [[ -z "${LOFT_KEYSTORE:-}" ]]; then
     keytool -genkeypair -keystore "$LOFT_KEYSTORE" -alias preview -keyalg RSA -keysize 2048 \
         -validity 10000 -storepass:env LOFT_STORE_PASS -keypass:env LOFT_STORE_PASS -dname "CN=AimLab Android Preview"
 fi
-apk="out/AimLabTrainer-v2.37-Flight.apk"
-"$bt/apksigner" sign --ks "$LOFT_KEYSTORE" --ks-pass env:LOFT_STORE_PASS --key-pass env:LOFT_STORE_PASS --out "$apk" "$d/aligned.apk"
+apk="out/AimLabTrainer-v2.40-Studio.apk"
+if [[ "${STUDIO_KIT:-0}" = 1 ]]; then
+    bash studio_kit.sh "$d/aligned.apk"
+    python3 mix_assets.py "$d/aligned.apk" "$d/assets" "$d/sound.apk"
+    java -cp "out/mix-kit:out/mix-kit/apksig.jar" StudioSign "$d/sound.apk" "$apk" "$LOFT_KEYSTORE"
+else
+    "$bt/apksigner" sign --ks "$LOFT_KEYSTORE" --ks-pass env:LOFT_STORE_PASS --key-pass env:LOFT_STORE_PASS --out "$apk" "$d/aligned.apk"
+fi
 "$bt/apksigner" verify --verbose --print-certs "$apk"
 "$bt/zipalign" -c -P 16 4 "$apk"
 "$bt/aapt2" dump badging "$apk" > "$d/manifest.txt"
-grep -F "package: name='com.aimlab.trainer.flight' versionCode='237' versionName='2.37'" "$d/manifest.txt"
-grep -F "launchable-activity: name='com.aimlab.trainer.flight.RangeActivity'" "$d/manifest.txt"
+grep -F "package: name='com.aimlab.trainer.studio' versionCode='240' versionName='2.40'" "$d/manifest.txt"
+grep -F "launchable-activity: name='com.aimlab.trainer.studio.RangeActivity'" "$d/manifest.txt"
 unzip -tq "$apk"
 sha256sum "$apk"

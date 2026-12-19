@@ -32,7 +32,7 @@ enum Action {
     Resume=1,ChooseMode,ChooseGear,Setup,OpenEdit,ResetRun,EndRun,Back,Start,
     Less,More,LessADS,MoreADS,Normal,ToggleSound,ToggleFPS,Bigger,Smaller,Brighter,Fainter,Toggle,NextKey,
     ResetLayout,SaveLayout,FlipBar,PauseNow,ToggleFX,ShowPlayer,ShowReturn,ShowZoom,ShowNext,
-    SkinA=-1,SkinB=-2,FlyStart=-3,FlyExit=-4,FlyBoost=-5,FlyOver=-6,FlyHUD=-7,StickLess=-8,StickMore=-9,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
+    SkinA=-1,SkinB=-2,FlyStart=-3,FlyExit=-4,FlyBoost=-5,FlyOver=-6,FlyHUD=-7,StickLess=-8,StickMore=-9,Yard=-10,Studio=-11,SuitAt=-24,ModeAt=40,TimeAt=50,GearAt=60,QualityAt=70,RateAt=80,SlotAt=90
 };
 struct UI:Course {
     std::vector<Paint> draw;
@@ -40,7 +40,7 @@ struct UI:Course {
     float width=1440,height=720,unit=1;
     int finger[32]={};
     float lastX[32]={},lastY[32]={};
-    int selected=Pulse,chosenMode=Still,chosenTime=0,measured=0;
+    int selected=Pulse,chosenMode=Still,chosenTime=0,chosenSite=0,measured=0;
     bool bottom=false;
     Layout work[3];
     Layout draft;
@@ -65,7 +65,7 @@ struct UI:Course {
     }
     void open(Screen target){
         releaseAll();screen=target;
-        if(target==Sessions){chosenMode=mode;chosenTime=seconds;}
+        if(target==Sessions){chosenMode=mode;chosenTime=seconds;chosenSite=cfg.site;}
         if(target==Edit){draftSlot=cfg.slot;std::copy_n(cfg.layouts,3,work);draft=work[draftSlot];bottom=false;}
     }
     void background(){releaseAll();if(screen==Live)screen=Pause;}
@@ -79,6 +79,7 @@ struct UI:Course {
     }
     void act(int a){
         sound(Select);
+        if(a>=SuitAt&&a<SuitAt+OutfitCount){cfg.skinId=a-SuitAt;dirty=true;return;}
         if(a>=SlotAt){if(a-SlotAt!=draftSlot){work[draftSlot]=draft;draftSlot=a-SlotAt;draft=work[draftSlot];}return;}
         if(a>=RateAt){cfg.rate=a-RateAt;dirty=true;return;}
         if(a>=QualityAt){cfg.quality=a-QualityAt;dirty=true;return;}
@@ -95,7 +96,10 @@ struct UI:Course {
             case Setup:previous=screen;open(Options);break;
             case OpenEdit:open(Edit);break;
             case ResetRun:releaseAll();start(mode,seconds);break;
-            case Start:releaseAll();start(chosenMode,chosenTime);break;
+            case Yard:case Studio:chosenSite=(a==Studio);break;
+            case Start:releaseAll();
+                if(chosenSite!=cfg.site){cfg.site=chosenSite;walls.clear();dirty=true;}
+                start(chosenMode,chosenTime);break;
             case EndRun:releaseAll();finish();break;
             case Less:case More:cfg.sensitivity=std::max(20,std::min(200,cfg.sensitivity+(a==More?5:-5)));dirty=true;break;
             case LessADS:case MoreADS:cfg.ads=std::max(15,std::min(150,cfg.ads+(a==MoreADS?5:-5)));dirty=true;break;
@@ -327,6 +331,12 @@ struct UI:Course {
         text(160,55,23,num(score,4),Mint,0);
         text(301,55,18,shots?num(accuracy())+"%":"-- %",Cloud,2);
         hot(30,18,294,74,ChooseMode);
+        if(width>=1220||!seconds){
+            rect(328,26,178,58,Ink,.82f);rect(328,26,4,58,cfg.site?0xfec072:Mint);
+            text(407,55,20,cfg.site?"穹顶靶馆":"红瓦庭院",Cloud);
+            text(482,55,21,">",cfg.site?0xfec072:Mint);
+            hot(328,18,179,74,ChooseMode);
+        }
         if(cfg.showFps)text(44,104,16,num(measured)+" FPS",Mint,0);
         if(seconds){
             rect(x-65,26,130,54,Ink,.9f);
@@ -385,9 +395,9 @@ struct UI:Course {
         rect(0,0,width,height,Ink,.64f);
         rect(left-26,y-26,908,582,Ink,.97f);
         rect(left-26,y-26,908,4,Mint);
-        const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"选择训练":screen==Loadout?"切换装备":"本轮成绩";
+        const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"场景与模式":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"COURTYARD   /   2.37      ANDROID":"COURTYARD   /   2.37      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"COURTYARD   /   2.40      ANDROID":"COURTYARD   /   2.40      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
@@ -415,14 +425,15 @@ struct UI:Course {
         }else if(screen==Sessions){
             const char* tips[]={"五个固定位置，命中后重新出现","五个圆靶沿各自轨道往返移动","单个圆靶随机亮起，限时 1.65 秒","交替排列固定靶和移动靶"};
             for(int i=0;i<Modes;i++)tile(left,y+104+i*104,238,89,modeName(i),ModeAt+i,chosenMode==i,24);
-            text(left+280,y+132,25,tips[chosenMode],Cloud,0);
-            text(left+280,y+209,19,"练习时长",Mist,0);
+            tile(left+280,y+104,280,69,"01    红瓦庭院",Yard,chosenSite==0,23);
+            tile(left+571,y+104,285,69,"02    穹顶靶馆",Studio,chosenSite==1,23);
+            text(left+280,y+208,20,tips[chosenMode],Cloud,0);
             const char* times[]={"不限时","30 秒","60 秒"};
             row(left+280,y+242,581,3,times,TimeAt,chosenTime/30);
-            text(left+280,y+358,20,chosenTime?"个人最佳     "+num(cfg.best[chosenMode][chosenTime==60]):"暂停后可随时结算本轮成绩",Mint,0);
+            text(left+280,y+358,20,chosenTime?"个人最佳     "+num(cfg.high(chosenSite,chosenMode,chosenTime==60)):"暂停后可随时结算本轮成绩",Mint,0);
             tile(left+280,y+416,576,89,"开始新一轮",Start,2,24);
         }else if(screen==Loadout){
-            text(left+428,y+523,16,"开火与换弹音效    elevenlabs.io",Mist);
+            text(left+428,y+523,16,"P9 与换弹音效    elevenlabs.io",Mist);
             const char* desc[]={"连续发射     轻回弹","连续发射     强回弹","单次发射     快速换弹"};
             for(int i=0;i<3;i++){
                 float xx=left+291*i;auto& g=device(i);
@@ -489,10 +500,23 @@ struct UI:Course {
         draw.clear();taps.clear();
         if(screen==Flight){flightHUD();return;}
         if(screen==Inspect){
-            rect(34,26,318,69,Ink,.91f);rect(34,26,5,69,Mint);
-            text(57,60,22,cfg.skinId?"角色展示    /    12":"角色展示    /    07",Cloud,0);
-            tile(34,130,202,60,"07   /   夜巡",SkinA,cfg.skinId==0,21);
-            tile(34,199,202,60,"12   /   沙隼",SkinB,cfg.skinId==1,21);
+            const auto& skin=outfit(cfg.skinId);
+            rect(34,26,245,69,Ink,.91f);rect(34,26,5,69,skin.accent);
+            text(55,60,22,"角色  /  "+num(skin.number,2)+"   "+skin.name,Cloud,0);
+            for(int i=0;i<OutfitCount;i++){
+                float top=115.f+66*i;
+                const auto& entry=outfit(i);
+                bool picked=cfg.skinId==i;
+                rect(34,top,218,57,picked?entry.accent:Ink,picked?1:.88f);
+                rect(46,top+11,10,35,entry.swatch);
+                text(75,top+29,18,num(entry.number,2),picked?Ink:Mist,0);
+                text(121,top+29,21,entry.name,picked?Ink:Cloud,0);
+                if(picked){
+                    line(204,top+29,211,top+36,3,Ink);
+                    line(211,top+36,226,top+20,3,Ink);
+                }
+                hot(34,top,218,57,SuitAt+i);
+            }
             tile(width-175,26,141,60,"返回训练",ShowReturn,1,21);
             tile(34,height-103,190,66,inspectionZoom?"查看全身":"查看细节",ShowZoom,0,21);
             tile(width-269,height-103,235,66,gun().name+std::string("    >"),ShowNext,0,20);

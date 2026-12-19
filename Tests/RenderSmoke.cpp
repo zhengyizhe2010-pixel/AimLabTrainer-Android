@@ -144,5 +144,12 @@ int main(int argc,char** argv){
     ui.switchTo(1);ui.start(Loft::Still,0);ui.firing=true;ui.emitPulse();
     for(int i=0;i<6;i++)ui.advance(.168f);
     snap("ak-fire");
-    std::puts("GLES frames OK");
+    ui.releaseAll();ui.cfg.third=1;ui.cfg.gear=0;ui.start(Loft::Still,0);
+    ui.act(Loft::ChooseMode);ui.act(Loft::Studio);snap("scene-menu");ui.act(Loft::Start);ui.clock=5;snap("studio");
+    ui.flipView();ui.switchTo(1);ui.advance(.22f);ui.advance(.22f);snap("studio-ak");
+    ui.act(Loft::FlyStart);ui.act(Loft::FlyOver);snap("studio-high");
+    ui.act(Loft::FlyExit);ui.act(Loft::ShowPlayer);ui.act(Loft::ShowZoom);
+    for(int i=0;i<Loft::OutfitCount;i++){ui.act(Loft::SuitAt+i);ui.orbit=2.52f;snap(("outfit"+std::to_string(i)).c_str());}
+    ui.act(Loft::ShowReturn);ui.act(Loft::ChooseMode);ui.act(Loft::Yard);ui.act(Loft::Start);ui.clock=6;
+    snap("restored");std::puts("GLES frames OK");
 }

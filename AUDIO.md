@@ -1,5 +1,9 @@
 # Courtyard · sound credits
 
+## Version 2.40
+
+The public build uses the 2.37 effect bank in its four rifle slots. The offline mixer accepts two stereo one-shot cues per rifle without sending recordings or private signing material to CI. The P9 and load recordings are unchanged. The local edition uses its supplied clips in the rifle slots.
+
 ## Versions 2.3 and 2.37
 
 In the 2.37 Android preview, the three effect mixes retain a mono-compatible direct signal. The build adds filtered courtyard reflections with distinct left/right arrival times, a short mechanical layer from the load recording and a diffuse stereo decay. Pitch varies slightly per shot. Audio is rendered locally with no network connection.

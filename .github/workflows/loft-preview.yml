@@ -1,4 +1,4 @@
-name: AimLab 2.37 free camera, outfits and Android build
+name: AimLab 2.40 two arenas and six outfits
 on:
   push:
     branches: [ue5-prototype]
@@ -27,13 +27,18 @@ jobs:
           fi
           export ANDROID_NDK_ROOT="${ANDROID_NDK_LATEST_HOME:-}"
           python3 -c "from PIL import Image; print(Image.Resampling.LANCZOS)" || python3 -m pip install --only-binary=:all: 'Pillow>=12,<14'
-          bash AndroidPreview/build.sh
+          STUDIO_KIT=1 bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimLabTrainer-v2.37-Flight
-          path: AndroidPreview/out/AimLabTrainer-v2.37-Flight.apk
+          name: AimLabTrainer-v2.40-Studio
+          path: AndroidPreview/out/AimLabTrainer-v2.40-Studio.apk
           if-no-files-found: error
-      - name: Test the exact ARM64 package on a fresh Android 15 emulator
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Studio-2.40-OfflineMixer
+          path: AndroidPreview/out/mix-kit/
+          if-no-files-found: error
+      - name: Test the standard audio ARM64 package on a fresh Android 15 emulator
         timeout-minutes: 14
         run: |
           if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then

@@ -52,6 +52,11 @@ void ATrainingRoom::BeginPlay()
 void ATrainingRoom::Present(Loft::Course& Game)
 {
     if (!Geometry.IsValid()) return;
+    if(CurrentSite!=Game.cfg.site && StaticParts.IsValid()){
+        CurrentSite=Game.cfg.site;StaticParts->hall(CurrentSite);
+        Architecture->Submit(*StaticParts);
+        Game.setWorld(StaticParts->solids);
+    }
     if (Game.walls.empty() && StaticParts.IsValid()) Game.setWorld(StaticParts->solids);
     Geometry->targets(Game);
     Targets->Submit(*Geometry);

@@ -1,21 +1,21 @@
-# AimLab Trainer 2.37 · 红瓦庭院
+# AimLab Trainer 2.40 · 双境靶场
 
-面向 Android 横屏设备的独立离线游戏。版本号 2.37，内部版本 237。游戏只处理自己场景里的圆靶和建筑表面。第一人称模型、场地和交互均为原创。三组开火及换弹音效来自 [elevenlabs.io](https://elevenlabs.io/zh/sound-effects/gunshot)，混音及来源见[声音说明](../../AUDIO.md)。
+面向 Android 横屏设备的独立离线游戏。版本号 2.40，内部版本 240。游戏只处理自己场景里的圆靶和建筑表面。第一人称模型、场地和交互均为原创。三组开火及换弹音效来自 [elevenlabs.io](https://elevenlabs.io/zh/sound-effects/gunshot)，混音及来源见[声音说明](../../AUDIO.md)。
 
 ## 两个项目
 
 | 目录 | 包名 | 作用 |
 | --- | --- | --- |
 | `UE5/AimLabUE` | `com.aimlab.trainer.ue5` | UE 5.8 C++ 工程，使用引擎的相机、实例化网格、灯光、HUD 和本地存档 |
-| `AndroidPreview` | `com.aimlab.trainer.flight` | 独立的 Android 试玩包，C++ / OpenGL ES 3.0 渲染，直接使用同一套玩法、布局和几何数据 |
+| `AndroidPreview` | `com.aimlab.trainer.studio` | 独立的 Android 试玩包，C++ / OpenGL ES 3.0 渲染，直接使用同一套玩法、布局和几何数据 |
 
-1.x 的包名为 `com.aimlab.trainer`，2.0 试玩版为 `com.aimlab.trainer.preview`，2.1 测试包为 `com.aimlab.trainer.courtyard`，2.2 为 `com.aimlab.trainer.courtyardfx`，2.3 为 `com.aimlab.trainer.vista`。2.37 庭院版可以与之前的版本并存，不共享布局和成绩。CI 默认使用临时测试签名，每次构建都会变更。覆盖安装要求包名、签名一致且版本号合适。
+1.x 的包名为 `com.aimlab.trainer`，2.0 试玩版为 `com.aimlab.trainer.preview`，2.1 测试包为 `com.aimlab.trainer.courtyard`，2.2 为 `com.aimlab.trainer.courtyardfx`，2.3 为 `com.aimlab.trainer.vista`。2.37 为 `com.aimlab.trainer.flight`。2.40 双境版可以与之前的版本并存，不共享布局和成绩。CI 默认使用临时测试签名，每次构建都会变更。覆盖安装要求包名、签名一致且版本号合适。
 
 UE 工程目前是待 Unreal Build Tool 编译验证的源代码。仓库托管的 Android 工作流只生成独立试玩 APK。两个渲染器的光照、字体、材质和性能可能不同。
 
 ## 开始玩
 
-默认使用角色正后方、头顶上方的第三人称镜头。右上方的 TPP 或 FPP 切换视角。开镜时过渡到第一人称，收镜后恢复选择的视角。点「角色」进入展示，横向拖动环绕，纵向拖动俯仰，左下角可切换全身和近景。左上角选择「夜巡 07」或「沙隼 12」，选择会保存在本机。
+默认使用角色正后方、头顶上方的第三人称镜头。右上方的 TPP 或 FPP 切换视角。开镜时过渡到第一人称，收镜后恢复选择的视角。点「角色」进入展示，横向拖动环绕，纵向拖动俯仰，左下角可切换全身和近景。左侧提供夜巡、沙隼、霜雪、赤焰、青藤和紫电六套外观。各套使用独立的头饰、服装配色与背号，当前外观会保存在本机。
 
 点左侧「飞行」进入自由视角，训练时间暂停。用左摇杆沿镜头方向移动，拖动空白处转向，按住「上升」或「下降」改变高度。速度有 1X、3X 和 8X 三档。可以穿过围墙或飞出地图。点「俯瞰」回到庭院上空，点「隐藏」后轻触恢复，点「返回角色」恢复训练。地图外只有有限的远景。
 
@@ -24,7 +24,7 @@ UE 工程目前是待 Unreal Build Tool 编译验证的源代码。仓库托管�
 - M4 夜巡与 AK 胡桃可按住连发。AK 持续连发时镜头会逐步上抬，向下拖动可抵消上抬。P9 玄铁每次点按发射一次。移动和跳跃会增加虚拟散布，准星随之张开。停稳时恢复中心判定，镜头有短暂回弹。所有参数仅用于游戏手感。
 - 原生版会显示短促的枪口火光、金属反光、翻转的弹壳和逐渐散开的烟雾。金属靶会迸出火星，砖墙与地面会溅出细碎颗粒并扬尘。「设置」里的「开火特效」可切换到柔和模式，降低亮度和火星强度。
 - 每局保留最近 80 个弹印。击中靶面会在对应位置留下印记，复位后仍可见，并随移动靶一起运动。墙面、地砖和门板的印记固定在命中位置。天空和树冠不留印记。开新局会清空弹印。
-- 可移动区域是室外庭院。红瓦住宅、车库和二楼窗台用作场景边界和背景。
+- 点左上方的场景名或右上角「模式」，在红瓦庭院与穹顶靶馆之间选择，再点「开始新一轮」。切换会重置当局成绩与弹印。两张场景分别保存限时纪录。
 - 点右上角「模式」选择固定、移动、反应、混合四类圆靶。可选不限时、30 秒或 60 秒。反应靶每次只亮一个，亮起 1.65 秒后换位。
 - 每次命中 100 分，靶心 150 分。连续命中从第二次起每次再加 5 分，单次加分上限为 50。不限时训练可在暂停后主动结算。计时挑战分别保存各模式和时长的最高分。
 - 点「设置」调整画质、帧率上限、普通、开镜与移动摇杆灵敏度（默认分别为 100%、65% 和 135%）、音效与实时帧率。上限有 30、45、60、90 和 120 帧，实际帧率受设备、温度和系统刷新率限制。
@@ -49,6 +49,17 @@ python BuildAndroid.py --engine "D:\Epic Games\UE_5.8"
 
 原生版在构建阶段使用 [Poly Haven 的 CC0 材质](https://polyhaven.com/license)，包含砖墙、灰泥、陶瓦、铺路石、木材、金属、亚麻、皮革、草地、混凝土、天空和枝叶。材质名、作者、原始链接和 SHA-256 见 [materials.json](../../AndroidPreview/materials.json)。角色、装备和建筑均在本项目中建模。场景通过贴图、法线、粗糙度、环境遮蔽和深度阴影形成表面细节。运行 APK 时不需要网络。
 
+## 2.40 的音频与签名
+
+公开构建自带标准音轨。M4 交替使用 0 和 9 号声音，AK 交替使用 6 和 8 号声音。P9 仍用 7 号声音。私人录音请保存在本地。四个替换音效采用 24 kHz、16 位双声道 PCM WAV 格式。
+
+如需本地混音，在 Linux 构建时指定 `STUDIO_KIT=1`。构建完成后，进入 `AndroidPreview/out/mix-kit`，把四个音效放在工作区外的私有目录里。用环境变量 `CUE_DIR` 指向该目录，`LOFT_KEYSTORE` 指向本地的单密钥 PKCS12 文件，`LOFT_STORE_PASS` 提供密码。
+
+```bash
+python3 mix_assets.py studio-unsigned.apk "$CUE_DIR" mix.apk
+java -cp ".:apksig.jar" StudioSign mix.apk AimLabTrainer-v2.40-Studio.apk "$LOFT_KEYSTORE"
+```
+
 ## 原生试玩与验证
 
 从仓库根目录执行。Linux 试玩包构建使用 JDK 17、Android SDK 35、Build Tools 35 或更新版本、NDK r28 或更新版本，以及 Python 3、Pillow 10+、curl 和 zip。确保 ANDROID_HOME 已设置。可用环境变量 LOFT_KEYSTORE 和 LOFT_STORE_PASS 指向受保护的本地测试签名，切勿将私钥或密码提交到仓库。
@@ -59,7 +70,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -IUE5/AimLabUE/Source/AimLabU
 bash AndroidPreview/build.sh
 ```
 
-输出位于 `AndroidPreview/out/AimLabTrainer-v2.37-Flight.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
+输出位于 `AndroidPreview/out/AimLabTrainer-v2.40-Studio.apk`。安装包无需联网、录屏、辅助功能或悬浮窗权限。CI 的模拟器脚本只面向临时创建的 Android 虚拟设备。
 
 在带有 Mesa、Pillow 与 Noto Sans CJK 的 Linux 环境上，可进行离屏渲染测试。输出包含默认视角、开镜、墙面与靶面弹印等 PPM 画面。
 

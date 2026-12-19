@@ -106,12 +106,17 @@ layout(location=2) in vec3 col;
 layout(location=3) in float surface;
 uniform vec3 eye,forward,right,up;
 uniform vec2 lens;
-uniform int shadowPass;
+uniform int shadowPass,kind;
 out vec3 P,N,C;
 out vec3 shadowPosition;
 flat out int material;
 void main() {
  vec3 d=int(surface+.5)==14?at:at-eye;
+ if(kind==4 && shadowPass==0){
+    // Move the expanded contour a little behind the layered body mesh.
+    float thickness=clamp(.00187*length(d),.165,.61);
+    d+=normal*thickness+normalize(d)*(thickness*2.32);
+ }
  float w=dot(d,forward);
  vec3 L=normalize(vec3(-.79,-.91,1.26));
  vec3 T=normalize(cross(L,vec3(0,0,1)));
@@ -133,7 +138,8 @@ flat in int material;
 uniform vec3 eye,forward;
 uniform int kind,quality,shadowPass;
 uniform vec3 muzzle,flash,body,basis;
-uniform int externalView;
+uniform int externalView,indoor,gearId;
+uniform vec3 itemOrigin,itemAlong,itemUp;
 uniform highp sampler2DArray surfaces;
 uniform highp sampler2D sunDepth;
 out vec4 frag;
@@ -151,7 +157,7 @@ float fbm(vec2 p){
  return noise(p)*.53+noise(p*2.12)*.29+noise(p*4.28)*.13+noise(p*9.32)*.05;
 }
 float shadow(float ndl){
- if(shadowPass!=0 || kind==2)return 1.;
+ if(shadowPass!=0 || kind>=2)return 1.;
  vec3 q=shadowPosition;
  if(any(greaterThan(abs(q.xy-.5),vec2(.499))))return 1.;
  vec2 coord=q.xy*2048.-.5,blend=fract(coord);
@@ -170,6 +176,7 @@ vec3 atmosphere(vec3 dir){
  return c*vec3(.95,.99,1.06)+.036;
 }
 void main(){
+ if(kind==4 && shadowPass==0){frag=vec4(.037,.058,.083,1.);return;}
  vec3 n=normalize(N), V=normalize(eye-P);
  vec2 uv=abs(n.z)>.71?P.xy:(abs(n.y)>.71?P.xz:P.yz);
  if(material==8){
@@ -186,7 +193,7 @@ void main(){
  vec3 L=normalize(vec3(-.79,-.91,1.26));
  float nl=clamp(dot(n,L),0.,1.);
  float vis=shadow(nl);
- bool hand=kind==2;
+ bool hand=kind>=2;
  vec3 base=C;
  float shade=1.;
  float grain=hash(floor(uv*(hand?13.:1.21)));
@@ -271,6 +278,12 @@ void main(){
     local=vec3(dot(pos,along),dot(pos,across),pos.z);
     frameN=vec3(dot(n,along),dot(n,across),n.z);
  }
+ bool rifle=kind==2 && gearId!=2 && (material==7||material==12);
+ mat3 itemAxes=mat3(itemAlong,cross(itemUp,itemAlong),itemUp);
+ if(rifle){
+    local=transpose(itemAxes)*(P-itemOrigin);
+    frameN=transpose(itemAxes)*n;
+ }
  vec3 A,B;
  if(abs(frameN.z)>.694){A=vec3(1,0,0);B=vec3(0,1,0);}
  else if(abs(frameN.y)>.7){A=vec3(1,0,0);B=vec3(0,0,1);}
@@ -298,7 +311,8 @@ void main(){
     vec4 albedo=texture(surfaces,vec3(at,float(layer)));
     vec4 detail=texture(surfaces,vec3(at,float(layer+1)));
     vec3 mapN=detail.xyz*2.-1.;
-    if(hand){
+    if(rifle){ A=itemAxes*A;B=itemAxes*B; }
+    else if(hand){
        A=vec3(A.x*basis.x-A.y*basis.y,A.x*basis.y+A.y*basis.x,A.z);
        B=vec3(B.x*basis.x-B.y*basis.y,B.x*basis.y+B.y*basis.x,B.z);
     }
@@ -401,7 +415,7 @@ void main(){
     if(material==21){
        vec3 ray=reflect(-V,n);
        vec3 reflected=atmosphere(ray);
-       vec3 tint=C.b>C.r?vec3(.187,.837,.872):vec3(.89,.56,.231);
+       vec3 tint=clamp(.086+1.08*C,.1,1.);
        color=vec3(.168,.144,.131)*tint+reflected*tint*(.255+.80*smoothstep(-.18,.36,ray.z));
        color+=vec3(.19,.13,.06)*pow(max(dot(ray,L),0.),18.);
     }
@@ -413,10 +427,62 @@ void main(){
     }
     color+=vec3(.091,.086,.079)*outline*(.15+rim);
  }
+ if(indoor==1){
+    float sideBar=smoothstep(510.,970.,abs(P.y));
+    float depthGlow=smoothstep(757.,1528.,P.x);
+    float stripDistance=abs(mod(P.y+144.5,289.)-144.5);
+    float cone=exp(-stripDistance*stripDistance*.000094);
+    vec3 overhead=vec3(.74,.82,.91)*(.55+.58*max(n.z,0.));
+    vec3 bounce=mix(vec3(.24,.38,.53),vec3(.92,.59,.29),sideBar);
+    vec3 bay=vec3(.23,.66,.96)*(.25+.81*cone)*depthGlow;
+    vec3 lamp=overhead+bounce*.46+bay*.72;
+    float seam=abs(mod(P.x+180.,360.)-180.);
+    float row=abs(mod(P.y+182.,364.)-182.);
+    float puddle=exp(-seam*seam*.000082-row*row*.00012);
+    if(!hand){
+       vec3 roomLight=base*shade*lamp*ao;
+       if(P.z<4. && n.z>.7){
+           float trail=exp(-row*row*.00069);
+           roomLight+=vec3(.18,.28,.365)*(puddle+.48*trail)*(.27+rim*1.82);
+           roomLight+=depthGlow*vec3(.04,.093,.142)*cone;
+           roomLight*=.79+.21*smoothstep(0.,189.,950.-abs(P.y));
+       }
+       if(material==6)roomLight=vec3(.056,.112,.174)+.17*vec3(.64,.76,.96)*rim+roomLight*.4;
+       color=mix(roomLight,color,.12)+vec3(.048,.077,.1)*spec*(.72+rim);
+    }else color=color*vec3(.87,.95,1.06)+vec3(.07,.15,.2)*rim;
+ }
+ if(rifle){
+    if(material==7){
+        float line=noise(vec2(local.x*.173,(local.z+sin(local.x*.43+local.y)*.17)*5.9));
+        color*=vec3(1.11,.947,.84)*(.74+.47*line);
+        color+=vec3(.16,.093,.041)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.46,.67,.66)))),12.);
+    }else{
+        float streak=noise(vec2(local.x*1.87,local.z*66.+local.y*53.));
+        float wear=smoothstep(.73,.88,streak)*(.37+.61*rim);
+        float clearcoat=pow(clamp(dot(n,normalize(V+vec3(-.28,.38,.864))),0.,1.),48.);
+        color=color*vec3(.876,.931,.987)+vec3(.106,.1,.088)*wear+vec3(.24,.27,.30)*clearcoat;
+    }
+ }
+ if(kind==3 && material!=21){
+    // Posterised diffuse on the figure, with a narrow ink edge and a
+    // directional rim. Specular highlights stay continuous on the weapon.
+    float key=dot(n,normalize(vec3(.56,-.43,.77)));
+    float band=.46+.205*smoothstep(-.47,-.402,key)
+        +.235*smoothstep(.074,.135,key)+.212*smoothstep(.66,.71,key);
+    float facing=abs(dot(n,V));
+    vec3 ink=vec3(.038,.053,.091);
+    vec3 paint=C*band*mix(vec3(1.),vec3(.87,.99,1.095),float(indoor));
+    float edgeLight=smoothstep(.68,.73,dot(n,normalize(vec3(-.63,.4,.78))));
+    vec3 bright=mix(vec3(1.,.814,.57),vec3(.44,.876,1.),float(indoor));
+    paint+=bright*edgeLight*(.078+.34*rim);
+    paint+=vec3(.027,.038,.060)*(1.-max(key,0.));
+    color=mix(paint,color,.29);
+    color=mix(ink,color,smoothstep(.031,.122,facing));
+ }
  if(material==1)color=C*1.06;
  if(material==18)color=C*.58;
  if(!hand){
-    color=mix(color,vec3(.792,.833,.858),smoothstep(420.,5220.+min(4800.,max(0.,eye.z-310.)*3.6),distance(eye,P))*.75);
+    color=mix(color,indoor==1?vec3(.26,.41,.57):vec3(.792,.833,.858),smoothstep(420.,5220.+min(4800.,max(0.,eye.z-310.)*3.6),distance(eye,P))*.75);
  }else color+=vec3(.057,.066,.084)*rim;
  if(flash.x>.001){
     vec3 d=muzzle-P;
@@ -456,6 +522,7 @@ struct Renderer {
     Particles particles;
     GLuint fxProgram=0,materialArray=0;
     static constexpr int layers=22, layerSize=768, layerBytes=layerSize*layerSize*4;
+    int currentSite=0;
     void loadLayer(int i,const void* data){
         glActiveTexture(GL_TEXTURE2);
         if(!i){
@@ -468,7 +535,12 @@ struct Renderer {
         glTexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,layerSize,layerSize,1,GL_RGBA,GL_UNSIGNED_BYTE,data);
         if(i==layers-1){
             glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
-            glUseProgram(world);glBindFramebuffer(GL_FRAMEBUFFER,sunFbo);
+            bakeSun();
+        }
+        glActiveTexture(GL_TEXTURE0);
+    }
+    void bakeSun(){
+            glEnable(GL_DEPTH_TEST);glDisable(GL_BLEND);glUseProgram(world);glBindFramebuffer(GL_FRAMEBUFFER,sunFbo);
             glViewport(0,0,2048,2048);glClear(GL_DEPTH_BUFFER_BIT);
             glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);
             glUniform1i(glGetUniformLocation(world,"shadowPass"),1);
@@ -476,15 +548,15 @@ struct Renderer {
             glBindFramebuffer(GL_FRAMEBUFFER,0);
             glUniform1i(glGetUniformLocation(world,"shadowPass"),0);
             glBindTexture(GL_TEXTURE_2D,sunTex);
-        }
-        glActiveTexture(GL_TEXTURE0);
+            glActiveTexture(GL_TEXTURE0);
+            if(sx&&sy)glViewport(0,0,sx,sy);
     }
     GLuint sunTex=0,sunFbo=0;
     GLuint world=0,flat=0,atlas=0,pixels=0,overlay=0;
     int sx=0,sy=0;
     std::string error;
     std::map<int,std::pair<int,float>> glyphs;
-    Batch room,targets,weapon;
+    Batch room,targets,weapon,actor;
     Scene geometry;
     std::vector<Solid> staticWorld;
     std::vector<Pixel> hud;
@@ -582,14 +654,24 @@ struct Renderer {
             }
         }
     }
-    void render(const UI& ui){
+    void render(UI& ui){
         if(!world||!sx||!sy||!error.empty())return;
+        if(ui.cfg.site!=currentSite){
+            currentSite=ui.cfg.site;geometry.hall(currentSite);
+            staticWorld=geometry.solids;room.upload(geometry,true);
+            ui.setWorld(staticWorld);bakeSun();
+        }else if(ui.walls.empty())ui.setWorld(staticWorld);
         geometry.targets(ui);targets.upload(geometry);
-        geometry.handheld(ui);weapon.upload(geometry);
+        geometry.handheld(ui,false);weapon.upload(geometry);
+        if(ui.thirdPerson()){
+            geometry.solids.clear();geometry.triangles.clear();
+            geometry.operatorMesh(ui);actor.upload(geometry);
+        }
         glEnable(GL_DEPTH_TEST);glDisable(GL_BLEND);glDisable(GL_CULL_FACE);
         glClearColor(.52f,.65f,.69f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         glUseProgram(world);
         auto vec=[&](const char* s,V p){glUniform3f(glGetUniformLocation(world,s),p.x,p.y,p.z);};
+        glUniform1i(glGetUniformLocation(world,"indoor"),currentSite);
         vec("body",ui.base());
         vec("basis",Axes::rotation(ui.bodyYaw()).f);
         glUniform1i(glGetUniformLocation(world,"externalView"),ui.thirdPerson()?1:0);
@@ -597,12 +679,20 @@ struct Renderer {
         glUniform2f(glGetUniformLocation(world,"lens"),float(sy)/sx/ui.tanHalfVertical(),1/ui.tanHalfVertical());
         glUniform1i(glGetUniformLocation(world,"quality"),ui.cfg.quality);
         const auto pose=ui.pose();
+        glUniform1i(glGetUniformLocation(world,"gearId"),ui.cfg.gear);
+        vec("itemOrigin",pose.root);vec("itemAlong",pose.frame.f);vec("itemUp",pose.frame.u);
         vec("muzzle",pose.muzzle+pose.frame.f*4+pose.frame.u*2);
         vec("flash",{ui.heat(),0,0});
         int kind=glGetUniformLocation(world,"kind");
         glUniform1i(kind,0);room.render();glUniform1i(kind,1);targets.render();
         particles.draw(ui,fxProgram,false);
-        glUseProgram(world);if(!ui.thirdPerson())glClear(GL_DEPTH_BUFFER_BIT);glUniform1i(kind,2);weapon.render();
+        glUseProgram(world);
+        if(!ui.thirdPerson())glClear(GL_DEPTH_BUFFER_BIT);
+        else{
+            if(ui.cfg.quality>0){glUniform1i(kind,4);actor.render();}
+            glUniform1i(kind,3);actor.render();
+        }
+        glUniform1i(kind,2);weapon.render();
         particles.draw(ui,fxProgram,true);
         glDisable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         glUseProgram(flat);glUniform2f(glGetUniformLocation(flat,"viewport"),ui.width,ui.height);

@@ -255,5 +255,34 @@ int main(){
     for(int i=0;i<9;i++)rise.advance(.15f);
     assert(std::abs(rise.pitch)<.001f&&std::abs(rise.yaw)<.001f);
     std::puts("Flight beyond map, frozen timer, presets, skin persistence, gloves, joystick and AK camera compensation passed");
+    UI twin;twin.resize(1560,720);twin.setWorld(scene.solids);
+    auto hitUI=[&](int x,int y){
+        twin.touch(2,0,float(x),float(y));twin.touch(2,2,float(x),float(y));
+    };
+    hitUI(405,50);assert(twin.screen==Sessions);
+    hitUI(1059,231);assert(twin.chosenSite==1&&twin.cfg.site==0);
+    hitUI(925,365);hitUI(935,550);assert(twin.cfg.site==1&&twin.seconds==30&&twin.walls.empty());
+    Scene indoor;indoor.hall(1);twin.setWorld(indoor.solids);
+    assert(!twin.walls.empty()&&indoor.solids.size()>750);
+    twin.emitPulse();assert(twin.hits==1&&twin.score==150);twin.finish();
+    assert(twin.cfg.insideBest[Still][0]==150&&twin.cfg.best[Still][0]==0);
+    twin.start(Still,0);hitUI(1438,180);assert(twin.screen==Inspect);
+    for(int i=0;i<OutfitCount;i++){
+        hitUI(130,144+i*66);assert(twin.cfg.skinId==i);
+        for(int g=0;g<3;g++){
+            twin.cfg.gear=g;indoor.handheld(twin);
+            bool colour=false;
+            for(auto& v:indoor.triangles){
+                colour|=(v.tint==(Visor|outfit(i).visor));assert(std::isfinite(v.p.dot(v.p)));
+            }
+            assert(colour);
+        }
+    }
+    UI cold;assert(cold.restore(&twin.cfg,sizeof(twin.cfg))&&cold.cfg.site==1&&cold.cfg.skinId==5);
+    auto bad=twin.cfg;bad.site=2;assert(!cold.restore(&bad,sizeof bad));
+    bad=twin.cfg;bad.skinId=6;assert(!cold.restore(&bad,sizeof bad));
+    twin.back();twin.act(FlyOver);assert(twin.eye().z<500&&twin.eye().z>300);twin.back();
+    hitUI(1318,55);hitUI(770,230);hitUI(936,550);assert(twin.cfg.site==0&&twin.walls.empty());
+    std::puts("Two scenes, isolated records, 6 outfits, 3 weapon views and save validation passed");
     std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

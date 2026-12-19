@@ -19,6 +19,7 @@ private:
     UPROPERTY() TObjectPtr<UTrainingMarker> Architecture;
     UPROPERTY() TObjectPtr<UTrainingMarker> Targets;
     UPROPERTY() TObjectPtr<UTrainingMarker> FirstPerson;
+    int32 CurrentSite=0;
     TSharedPtr<Loft::Scene> StaticParts;
     TSharedPtr<Loft::Scene> Geometry;
 };

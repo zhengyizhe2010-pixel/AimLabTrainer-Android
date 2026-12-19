@@ -1,4 +1,4 @@
-package com.aimlab.trainer.flight;
+package com.aimlab.trainer.studio;
 
 import android.app.Activity;
 import android.view.Gravity;
@@ -55,7 +55,8 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     }
     private SharedPreferences prefs;
     private SoundPool audio;
-    private final int[] effects = new int[8];
+    private final int[] effects = new int[10];
+    private int m4Take,akTake;
     private long game;
     private long previous;
     private long due;
@@ -114,8 +115,8 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         loading.setGravity(Gravity.CENTER);
         loading.setBackgroundColor(0xff0e1d28);
         loading.setClickable(true);
-        loadingLine("A I M L A B     /     2.37",15,0xff6cede0);
-        loadingLine("红瓦庭院",32,0xfff9f7ee);
+        loadingLine("A I M L A B     /     2.40",15,0xff6cede0);
+        loadingLine("双境靶场",32,0xfff9f7ee);
         loadingLine("正在载入场景…",15,0xffb9c9d0);
         stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
         setContentView(stage);
@@ -219,6 +220,8 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
             if ((info & (1<<i))==0) continue;
             int gear=(info>>10)&3;
             int clip=(i==0 && gear!=0) ? gear+5 : i;
+            if(i==0 && gear==0) clip=((m4Take++ & 1)==0 ? 0 : 9);
+            if(i==0 && gear==1) clip=((akTake++ & 1)==0 ? 6 : 8);
             float level=(i==0 ? (gear==1 ? .68f:.79f) : .43f);
             float pitch=(i==0 ? .982f+variation.nextFloat()*.036f : 1f);
             if (effects[clip]!=0) audio.play(effects[clip],level,level,i==0?2:1,0,pitch);

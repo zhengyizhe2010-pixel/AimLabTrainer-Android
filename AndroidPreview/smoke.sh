@@ -40,10 +40,10 @@ adb shell wm density 300
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.37-Flight.apk
+apk=out/AimLabTrainer-v2.40-Studio.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.flight
+app=com.aimlab.trainer.studio
 adb shell am start -W -n "$app/.RangeActivity"
 wait_ready() {
     local app_pid
@@ -77,6 +77,11 @@ take outfit
 adb shell input tap "$((130*h/720))" "$((229*h/720))"
 sleep 4
 take skin
+for look in 2 3 4 5; do
+    adb shell input tap "$((130*h/720))" "$(((144+66*look)*h/720))"
+    sleep 3
+    take "look-$look"
+done
 adb shell input swipe "$((w*32/100))" "$((h/2))" "$((w*544/1000))" "$((h/2))" 680
 sleep 4
 take rotate
@@ -96,6 +101,17 @@ sleep 4
 adb shell input tap "$((w*839/1000))" "$((h/4))"
 sleep 4
 take first-person
+adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
+sleep 4
+adb shell input tap "$((w/2+h*279/720))" "$((h*231/720))"
+sleep 3
+take indoor-selected
+adb shell input tap "$((w/2+h*180/720))" "$((h*553/720))"
+sleep 6
+take indoor
+adb shell input tap "$((w*74/1000))" "$((h*246/1000))"
+sleep 6
+take ak-studio
 adb shell input tap "$((w*839/1000))" "$((h/4))"
 sleep 1
 adb shell input tap "$((w*875/1000))" "$((h*679/1000))"
@@ -170,5 +186,11 @@ take sidearm
 adb shell input swipe "$((w*135/1000))" "$((h*762/1000))" "$((w*30/1000))" "$((h*762/1000))" 1100
 sleep 1
 take left
+adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
+sleep 4
+adb shell input tap "$((w/2-h*10/720))" "$((h*230/720))"
+adb shell input tap "$((w/2+h*152/720))" "$((h*550/720))"
+sleep 6
+take back-to-yard
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
 if grep -E 'AimLab|FATAL EXCEPTION' smoke/errors.txt; then exit 1; fi
