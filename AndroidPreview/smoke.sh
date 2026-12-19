@@ -278,6 +278,11 @@ move_pid=$!
 sleep .7
 take bay-running
 wait "$move_pid"
+adb shell input tap "$((w*922/1000))" "$((h/4))"
+sleep 3
+take bay-wardrobe
+adb shell input tap "$((w-110*h/720))" "$((h*53/720))"
+sleep 2
 adb shell input tap "$((w-h*243/720))" "$((h*55/720))"
 sleep 3
 take bay-modes
@@ -299,6 +304,7 @@ for capture in ('indoor-selected','modes'):
 for capture in ('bay-selected','bay-modes'):
     check(capture,257,232,'65f3da',True)
 check('gear-menu-4',324,478,'65f3da',True)
+check('bay-wardrobe',65,474,'ef8efd')
 PY
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
 if grep -E 'AimLab|com\.aimlab\.trainer\.studio' smoke/errors.txt; then exit 1; fi

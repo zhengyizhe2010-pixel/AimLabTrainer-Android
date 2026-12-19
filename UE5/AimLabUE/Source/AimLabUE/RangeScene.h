@@ -348,9 +348,18 @@ struct Scene {
     void targets(const Course& c){
         triangles.clear();solids.clear();
         root={};frame={};
+        // Keep the wardrobe stage isolated even if a runner paused right
+        // at the inspection origin. The simulation is resumed on return.
+        if(c.screen==Inspect)return;
         if(c.cfg.site==2){
             V camera=c.eye(),axis=c.view().f;
-            for(int i=0;i<botCount;i++)if(c.crowd[i].hp)runner(c.crowd[i],i,camera,axis,c.screen==Flight);
+            for(int i=0;i<botCount;i++)if(c.crowd[i].hp){
+                V separation=c.crowd[i].base()+V{0,0,113}-camera;
+                float z=separation.dot(axis);
+                if(c.screen!=Flight&&c.thirdPerson()&&z<(c.head()-camera).dot(axis)-32&&z>=-55 &&
+                   std::abs(separation.dot(c.view().r))<46)continue;
+                runner(c.crowd[i],i,camera,axis,c.screen==Flight);
+            }
         }
         Axes facing=Axes::rotation(0,Tau/4);
         if(c.cfg.site!=2)for(int i=0;i<5;i++){

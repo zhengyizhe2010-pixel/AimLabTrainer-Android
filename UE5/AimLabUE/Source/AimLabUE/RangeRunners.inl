@@ -40,7 +40,22 @@
         sleeve(m.helmet+U*11,m.helmet+U*16,13,12,.61f,coat);
         box(m.helmet+F*10+U,{9,22,8},visor,m.body);
         box(m.helmet+F*12+U*6,{8,25,2.2f},dark,m.body);
-        box(m.chest-F*14-U*3,{13,31,34},vest,m.body);
+        if(near){
+            sleeve(m.chest-F*13-U*15,m.chest-F*13+U*9,12,12,.91f,vest);
+            box(m.chest-F*18-U*3,{10,22,27},vest,m.body);
+            for(int k=0;k<3;k++)box(m.chest-F*23+U*(2-k*5.f),{1.3f,21,2.6f},pants,m.body);
+            for(float s:{1.f,-1.f}){
+                bar(m.chest+R*(s*12)-F*18+U*7,m.chest+R*(s*14)+U*15,4,3.9f,dark);
+                bar(m.chest+R*(s*14)+U*15,m.chest+R*(s*11)+F*17-U*4,4,4.3f,dark);
+                box(m.chest-F*23+R*(s*8)-U*2,{2,3,24},dark,m.body);
+                bar(m.helmet+R*(s*11)+F*8+U,m.helmet+R*(s*14)-F*5-U*2,2.2f,2.3f,dark);
+                box(m.helmet+R*(s*12)-F*2+U*10,{8,2.2f,3},vest,m.body);
+            }
+            box(m.helmet-F*14.f+U*7,{3,13,5},dark,m.body);
+            box(m.helmet-F*16.f+U*7,{1,7,1.8f},color,m.body,true);
+            box(m.helmet+F*13-U*5,{4,11,6},vest,m.body);
+            for(int k=-1;k<=1;k++)box(m.helmet+F*15+R*(k*3.f)-U*4,{1,1,4},dark,m.body);
+        }else box(m.chest-F*14-U*3,{13,31,34},vest,m.body);
         for(float s:{-1.f,1.f}){
             box(m.chest+F*(s*19),{3,24,5},color,m.body,true);
             if(near){
@@ -64,7 +79,19 @@
                 box(m.foot[i]+m.axes.f*5-V{0,0,5},{26,13.7f,4},dark,m.axes);
                 if(close){
                     oval(l[0].a,{23,21,22},coat,m.body);
-                    oval(m.hand[i],{15,13,16},boot,m.body);
+                    V palm=unitV(l[1].b-l[1].a);V side=m.body.r*(i?1.f:-1.f);
+                    sleeve(m.hand[i]-palm*11,m.hand[i]-palm*7,7.8f,7.9f,1,vest);
+                    oval(m.hand[i],{14,12,15},boot,m.body);
+                    for(int k=-1;k<=2;k++){
+                        V finger=m.hand[i]+palm*6+U*(2.35f*k-1.2f);
+                        bar(finger+side*4,finger+palm*2-side*1,2.13f,2.3f,k%2?boot:dark);
+                    }
+                    oval(m.hand[i]-side*5+U*3,{6,6,9},boot,m.body);
+                    oval(l[3].a+m.axes.f*8,{9,16,18},vest,m.axes);
+                    oval(l[0].b,{18.3f,17,18},coat,m.body);
+                    V thigh=l[2].a*.54f+l[2].b*.46f;
+                    box(thigh+side*9,{13,6,19},dark,m.axes);
+                    box(thigh+side*12+U*5,{13,4,5},vest,m.axes);
                     oval(m.foot[i]+m.axes.f*11,{16,13,11},boot,m.axes);
                     sleeve(l[3].b,l[3].b+unitV(l[3].a-l[3].b)*11,8.5f,8.7f,1,boot);
                     box(m.chest+R*(i?19.f:-19.f)-U*14,{12,6,15},dark,m.body);

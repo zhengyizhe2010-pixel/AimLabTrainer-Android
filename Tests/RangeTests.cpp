@@ -294,6 +294,9 @@ int main(){
     UI v;v.resize(1560,720);v.act(ChooseMode);v.act(Town);v.act(Start);
     Scene village;village.hall(2);v.setWorld(village.solids);
     assert(v.cfg.site==2&&village.solids.size()>3500);
+    Scene wardrobeTest;
+    v.act(ShowPlayer);wardrobeTest.targets(v);assert(wardrobeTest.triangles.empty()&&wardrobeTest.solids.empty());
+    v.act(ShowReturn);wardrobeTest.targets(v);assert(!wardrobeTest.triangles.empty());
     for(const Runner& r:v.crowd)assert(r.hp==100&&passable(r.p,33));
     v.emitPulse();assert(v.hits==1&&v.receipts==1&&v.crowd[0].hp==48);
     assert(v.notices[0].region==HelmetZone&&v.notices[0].damage==52);

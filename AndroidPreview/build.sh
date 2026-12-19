@@ -41,7 +41,7 @@ fi
 "$bt/apksigner" verify --verbose --print-certs "$apk"
 "$bt/zipalign" -c -P 16 4 "$apk"
 "$bt/aapt2" dump badging "$apk" > "$d/manifest.txt"
-grep -F "package: name='com.aimlab.trainer.studio' versionCode='250' versionName='2.50'" "$d/manifest.txt"
+grep -F "package: name='com.aimlab.trainer.studio' versionCode='251' versionName='2.50'" "$d/manifest.txt"
 grep -F "launchable-activity: name='com.aimlab.trainer.studio.RangeActivity'" "$d/manifest.txt"
 unzip -tq "$apk"
 sha256sum "$apk"

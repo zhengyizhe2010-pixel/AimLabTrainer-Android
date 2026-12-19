@@ -401,7 +401,7 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"场景与模式":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"PINE BAY   /   2.50      ANDROID":"PINE BAY   /   2.50      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"PINE BAY   /   2.50   ·   251":"PINE BAY   /   2.50      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
