@@ -378,8 +378,9 @@ struct UI:Course {
         hot(X,18,83,74,ChooseMode);hot(X+83,18,83,74,Setup);hot(X+166,18,83,74,PauseNow);
         for(int i=0;i<Controls;i++)icon(i);
         if(swimming){
-            rect(x-157,height-146,314,38,Ink,.84f);
-            text(x,height-127,17,"轻推慢游   /   向前推到底仰泳",Mint);
+            float row=seconds||width<1340?116.f:55.f;
+            rect(x-157,row-19,314,38,Ink,.78f);
+            text(x,row,18,swimFast?"快速仰泳   /   轻推切换慢游":"轻推慢游   /   向前推到底仰泳",Mint);
             return;
         }
         if(scoped())return;

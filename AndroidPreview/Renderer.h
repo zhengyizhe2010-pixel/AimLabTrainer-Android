@@ -92,7 +92,7 @@ struct Batch {
             }
         }
     }
-    struct Chunk {V center;float radius;int start,count;};
+    struct Chunk {V center;float radius;int start,count;bool sea;};
     std::vector<Chunk> chunks;
     void bakeChunks(const Scene& scene){
         // Local batches stay in a single VBO. Vectors are released once the
@@ -109,6 +109,9 @@ struct Batch {
             auto& t=scene.triangles[i];
             Cell cell=(t.tint>>24)==27&&(std::abs(t.p.x)>=19000||std::abs(t.p.y)>=19000)?
                 Cell{100,100}:key(t.p);
+            // A distinct cell range lets the swimmer draw below the surface.
+            // The static VBO, cell culling and shadow pass are still shared.
+            if((t.tint>>24)==27)cell.first+=256;
             refs[cell].push_back(i);groups[cell];
         }
         for(auto& pair:groups){
@@ -126,14 +129,18 @@ struct Batch {
                 max={std::max(q.x,max.x),std::max(q.y,max.y),std::max(q.z,max.z)};
             }
             V d=max-min;
-            chunks.push_back({(min+max)*.5f,pair.first.first==100?1e6f:std::sqrt(d.dot(d))*.501f,int(at),int(vertices.size()-at)});
+            bool sea=pair.first.first>=128;
+            bool horizon=pair.first.first==(sea?356:100);
+            chunks.push_back({(min+max)*.5f,horizon?1e6f:std::sqrt(d.dot(d))*.501f,int(at),int(vertices.size()-at),sea});
         }
     }
-    void visible(V eye,Axes view,float ty,float aspect){
+    enum DrawRange {All,Land,Sea};
+    void visible(V eye,Axes view,float ty,float aspect,DrawRange which=All){
         glBindVertexArray(vao);
         float tx=ty*aspect,lx=std::sqrt(1+tx*tx),ly=std::sqrt(1+ty*ty);
         int first=0,n=0;
         for(auto& c:chunks){
+            if(which!=All && c.sea!=(which==Sea))continue;
             V q=c.center-eye;float depth=q.dot(view.f);
             if(depth< -c.radius||std::abs(q.dot(view.r))>depth*tx+c.radius*lx||
                std::abs(q.dot(view.u))>depth*ty+c.radius*ly)continue;
@@ -210,7 +217,7 @@ in vec3 P,N,C,shadowPosition;
 flat in int material;
 uniform vec3 eye,forward;
 uniform int kind,quality,shadowPass;
-uniform vec3 muzzle,flash,body,basis,phase;
+uniform vec3 muzzle,flash,body,basis,phase,subsurface;
 uniform int externalView,indoor,gearId,village;
 uniform vec3 itemOrigin,itemAlong,itemUp;
 uniform highp sampler2DArray surfaces;
@@ -341,6 +348,9 @@ void main(){
         sky=mix(vec3(.77,.878,.935),sky*vec3(.78,.91,1.08),horizon);
         sky+=vec3(.20,.159,.091)*pow(max(0.,dot(-V,normalize(vec3(-.79,-.91,1.26)))),18.);
     }
+    // Offshore cells have no seabed mesh. Below the horizon the missing
+    // floor should return deep water radiance, never reflected sky.
+    if(subsurface.z>0. && V.z>.001)sky=subsurface;
     frag=vec4(sky,1.);return;
  }
  if(material==27){
@@ -382,7 +392,12 @@ void main(){
 
     }
     water=mix(water,vec3(.91,.99,1.),clamp(foam,0.,1.));
-    frag=vec4(mix(water,vec3(.77,.878,.935),smoothstep(6400.,36000.,dist)*mix(1.,.31,smoothstep(1300.,10400.,eye.z))),1.);return;
+    float alpha=1.;
+    if(subsurface.z>0.){
+        float seeThrough=(1.-smoothstep(121.,246.,collar))*smoothstep(.07,.65,V.z);
+        alpha-=seeThrough*(.66-.27*clamp(foam,0.,1.))*(1.-.8*fresnel);
+    }
+    frag=vec4(mix(water,vec3(.77,.878,.935),smoothstep(6400.,36000.,dist)*mix(1.,.31,smoothstep(1300.,10400.,eye.z))),alpha);return;
  }
  if(material==28){
     float blend=smoothstep(.15,.81,C.r+.26*(noise(P.xy*.013)-.5));
@@ -758,6 +773,11 @@ void main(){
     float edge=pow(max(0.,dot(n,normalize(V+lightDir))),12.);
     color+=vec3(1.,.435,.136)*hot*((.38+.8*base)*lit+.31*rim+1.07*edge);
  }
+ if(kind==3 && subsurface.z>0. && P.z<0.){
+    float attenuation=exp(P.z*.027);
+    float caustic=.5+.5*sin(.25*P.x+.141*P.y+phase.x*4.6+2.1*sin(.18*P.y-phase.x*3.));
+    color=mix(subsurface,color*vec3(.79,.97,1.08)+vec3(.023,.071,.09)*caustic,attenuation);
+ }
  float v=dot(-V,forward);
  color*=.858+.142*smoothstep(.42,.9,v);
  frag=vec4(color,1.);
@@ -975,6 +995,14 @@ struct Renderer {
         glUniform1i(glGetUniformLocation(world,"indoor"),int(currentSite==1));
         glUniform1i(glGetUniformLocation(world,"village"),(currentSite>=2?currentSite-1:0));
         vec("body",ui.base());
+        bool clearSea=currentSite==3&&ui.thirdPerson()&&ui.afloat();
+        V column;
+        if(clearSea){
+            float depth=cap(-earth(ui.pos)*.56f/(255*.9f),0,1);
+            float f=depth*depth*(3-2*depth);
+            column=V{.19f,.77f,.72f}*(1-f)+V{.035f,.32f,.48f}*f;
+        }
+        vec("subsurface",column);
         vec("basis",Axes::rotation(ui.afloat()?ui.swimCourse:ui.bodyYaw()).f);
         glUniform1i(glGetUniformLocation(world,"externalView"),ui.thirdPerson()?1:0);
         auto view=ui.view();vec("eye",ui.eye());vec("forward",view.f);vec("right",view.r);vec("up",view.u);
@@ -988,13 +1016,19 @@ struct Renderer {
         vec("phase",{std::fmod(ui.visualTime,4096.f),float(ui.cfg.skinId),ui.afloat()?1.f+ui.backAmount():0.f});
         int kind=glGetUniformLocation(world,"kind");
         castMoving(ui);
-        glUniform1i(kind,0);room.visible(ui.eye(),view,ui.tanHalfVertical(),float(sx)/sy);glUniform1i(kind,1);targets.render();
-        particles.draw(ui,fxProgram,false);
+        glUniform1i(kind,0);room.visible(ui.eye(),view,ui.tanHalfVertical(),float(sx)/sy,clearSea?room.Land:room.All);
+        glUniform1i(kind,1);targets.render();
+        if(!clearSea)particles.draw(ui,fxProgram,false);
         glUseProgram(world);
         if(!ui.thirdPerson())glClear(GL_DEPTH_BUFFER_BIT);
         else{
             if(ui.cfg.quality==1&&ui.screen==Inspect){glUniform1i(kind,4);actor.render();}
             glUniform1i(kind,3);actor.render();
+        }
+        if(clearSea){
+            glUniform1i(kind,0);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+            room.visible(ui.eye(),view,ui.tanHalfVertical(),float(sx)/sy,room.Sea);
+            glDisable(GL_BLEND);particles.draw(ui,fxProgram,false);glUseProgram(world);
         }
         glUniform1i(kind,2);weapon.render();
         particles.draw(ui,fxProgram,true);

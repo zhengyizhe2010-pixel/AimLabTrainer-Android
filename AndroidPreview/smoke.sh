@@ -272,6 +272,30 @@ PY
     tap "$((w*875/1000))" "$((h*679/1000))"
     sleep 3
     take island-shot
+    # Release focus, restore the chase camera, turn to the beach, then
+    # exercise both stick thresholds using Android input on the test AVD.
+    tap "$((w*923/1000))" "$((h*431/1000))"
+    sleep 3
+    tap "$((w*839/1000))" "$((h/4))"
+    sleep 3
+    adb shell input swipe "$((w/2))" "$((h/2))" "$((w/2+485*h/720))" "$((h/2+24*h/720))" 600
+    sleep 2
+    take shore
+    adb shell input swipe "$((w*135/1000))" "$((h*651/1000))" "$((w*135/1000))" "$((h*455/1000))" 22000 &
+    swim=$!
+    sleep 8
+    take crossing
+    sleep 9
+    take backstroke
+    wait "$swim"
+    sleep 3
+    adb shell input swipe "$((w*135/1000))" "$((h*719/1000))" "$((w*135/1000))" "$((h*703/1000))" 7300 &
+    slow=$!
+    sleep 5
+    take slow-swim
+    wait "$slow"
+    sleep 4
+    take afloat
     adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
     if grep -E 'AimLab|com\.aimlab\.trainer\.surf' smoke/errors.txt; then exit 1; fi
     exit 0

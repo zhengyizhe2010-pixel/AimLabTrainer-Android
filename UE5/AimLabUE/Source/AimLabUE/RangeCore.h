@@ -379,7 +379,7 @@ struct Course {
         V p=head()+d;
         if(afloat()){
             float b=backAmount();
-            p=head()+basis.apply({-244+31*b,-23*b,85+59*b});
+            p=head()+basis.apply({-244+17*b,-23*b,85+61*b});
             p.z=std::max(p.z,92.f+49*b);
         }
         p.z=std::max(p.z,island()?std::max(16.f,earth(p)+21):16.f);
@@ -401,7 +401,10 @@ struct Course {
         Axes a=Axes::rotation(yaw,pitch);
         if(!thirdPerson())return a;
         V d=head()+a.f*930-eye();
-        if(afloat())d=head()+a.f*(257-173*backAmount())-eye()-V{0,0,15};
+        if(afloat()){
+            float b=backAmount();
+            d=head()+a.f*(158-161*b)-eye()-V{0,0,21+19*b};
+        }
         return Axes::rotation(std::atan2(d.y,d.x),std::atan2(d.z,std::sqrt(d.x*d.x+d.y*d.y)));
     }
     float tanHalfVertical() const {return screen==Flight?.57f:screen==Inspect?.465f:.535f+(thirdPerson()?.062f*(1-cap(focus/.53f,0,1)):0)-focus*(cfg.gear==7?.402f:cfg.gear==4?.276f:.193f);}
