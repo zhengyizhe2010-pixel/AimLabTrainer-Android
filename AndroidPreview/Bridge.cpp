@@ -9,7 +9,7 @@ struct Session {
     UI ui;
     std::unique_ptr<Renderer> gl;
 };
-#define LOFT(name) Java_com_aimlab_trainer_tide_RangeActivity_##name
+#define LOFT(name) Java_com_aimlab_trainer_surf_RangeActivity_##name
 static Session& session(jlong handle){return *reinterpret_cast<Session*>(handle);}
 extern "C" JNIEXPORT jlong JNICALL LOFT(create)(JNIEnv* env,jclass,jbyteArray saved){
     auto* state=new Session;
@@ -75,14 +75,17 @@ extern "C" JNIEXPORT jint JNICALL LOFT(drawFrame)(JNIEnv*,jclass,jlong h,jfloat 
     if(game.inside()) packed|=1<<24;
     if(game.cfg.sound){
         packed|=(game.shotPan&3)<<29;
-        if(game.splash)packed|=1<<25;
-        if(game.swimFast)packed|=1<<26;
+        if(game.screen==Live&&game.island()&&(game.swimming||game.waterPending))packed|=1<<25;
         if(game.tookHit)packed|=1<<27;
         if((game.sounds&Emit) && game.lastFX().material==27)packed|=1<<28;
     }
+    if((packed&(1<<25))==0)game.waterPending=0;
     game.splash=game.tookHit=false;
     game.shotPan=0;game.sounds=0;
     return packed;
+}
+extern "C" JNIEXPORT jint JNICALL LOFT(waterAudio)(JNIEnv*,jclass,jlong h){
+    return static_cast<jint>(session(h).ui.drainSea());
 }
 extern "C" JNIEXPORT jbyteArray JNICALL LOFT(changes)(JNIEnv* env,jclass,jlong h){
     UI& game=session(h).ui;if(!game.dirty)return nullptr;

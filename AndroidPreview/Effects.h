@@ -176,6 +176,32 @@ struct Particles{
             disc(p,(4.3f+19*f)*scale,q+f*.7f,2.03f+.75f*e.rnd(97+j)+.04f*f,{.76f,.79f,.828f},amount);
         }
     }
+    void spray(const UI& g){
+        if(!g.afloat()||g.swimPower<.05f)return;
+        Axes heading=Axes::rotation(g.swimCourse);
+        const float b=g.backAmount();
+        V sea=g.pos;sea.z=.7f;
+        for(int arm=0;arm<2;arm++){
+            float age=g.dipAge[arm],s=arm?1.f:-1.f;
+            if(age>.34f)continue;
+            V point=sea+heading.apply({67+21*b,s*(2*b-1)*29.f,0})-g.velocity*age;
+            float k=(1-age/.34f)*g.swimPower;
+            disc(point,9+44*age,.1f,2.31f,{.89f,.99f,1},k*.83f);
+            int n=g.cfg.quality==0?5:12;
+            for(int i=0;i<n;i++){
+                float a=2.4f*i+s,up=66+float(i*23%68)+44*b;
+                V drop=point+V{std::cos(a)*56*age,std::sin(a)*76*age,age*(up-490*age)};
+                if(drop.z>0)disc(drop,1.41f+.38f*(i%4)+age*6.f,a,2.61f,{.84f,.98f,1},k);
+            }
+        }
+        if(b<.12f)return;
+        for(int j=0;j<14;j++){
+            float age=std::fmod(g.visualTime*3.22f+j*.073f,1.f);
+            float s=j%2?-1:1;
+            V tip=sea+heading.apply({-109-77*age,s*(9+24*age),age*(1-age)*(j%3==0?84:36)});
+            disc(tip,4+7*age,j,2.23f,{.81f,.95f,1},b*(1-age)*.63f);
+        }
+    }
     void patrolFire(const UI& game){
         int actor=game.lastShooter;
         if(actor>=0&&game.crowd[actor].hp>0&&game.crowd[actor].flash>0){
@@ -216,7 +242,7 @@ struct Particles{
     void draw(const UI& game,GLuint program,bool foreground){
         if(game.screen==Inspect)return;
         batch.vertices.clear();camera=game.view();
-        if(!foreground&&game.cfg.site>=2)patrolFire(game);
+        if(!foreground&&game.cfg.site>=2){patrolFire(game);spray(game);}
         if(game.screen==Flight&&batch.vertices.empty())return;
         for(auto& fx:game.events){
             if(!fx.serial)continue;

@@ -155,7 +155,17 @@
             }
             box(m.helmet-H*14.f+T*7,{3,13,5},dark,gaze);
             box(m.helmet-H*16.f+T*7,{1,7,1.8f},color,gaze,true);
-            box(m.helmet+H*13-T*5,{4,11,6},vest,gaze);
+            // Curved lower mask, gasket, and a recessed grille below the shield.
+            V jaw=m.helmet+H*10.96f-T*5.7f;
+            oval(jaw,{8.35f,16.1f,10.23f},vest,gaze);
+            oval(jaw+H*3.38f,{2.25f,8.44f,6.17f},dark,gaze);
+            for(int j=-1;j<=1;j++)
+                bar(jaw+H*4.38f+T*(1.46f*j)-S*2.76f,jaw+H*4.38f+T*(1.46f*j)+S*2.76f,.48f,.59f,pants);
+            for(float s:{-1.f,1.f}){
+                bar(jaw+H*2+S*(s*4.94f)-T*1.7f,m.helmet+S*(s*12)+H*4-T*3,1.43f,1.55f,boot);
+                bar(m.helmet+S*(s*11.84f)+T*11,m.helmet+S*(s*5.15f)+T*15-H,1.53f,1.47f,vest);
+                bar(m.helmet-H*9+S*(s*8.81f)+T*10,m.helmet-H*14+S*(s*4)+T*6,1.5f,1.1f,pants);
+            }
             for(int k=-1;k<=1;k++)box(m.helmet+H*15+S*(k*3.f)-T*4,{1,1,4},dark,gaze);
         }else box(m.chest-F*14-U*3,{13,31,34},vest,m.body);
         for(float s:{-1.f,1.f}){
@@ -180,7 +190,14 @@
             V upper=unitV(l[0].b-l[0].a);
             sleeve(l[0].a+upper*8,l[0].a+upper*10,10.5f,10.5f,1,color);
             if(near){
-                box(l[3].a+m.axes.f*6,{9,14,16},dark,m.axes);
+                if(close){
+                    V axis=unitV(l[3].a-l[3].b);
+                    V flank=unitV(axis.cross(m.axes.f));
+                    Axes guard={flank.cross(axis),flank,axis};
+                    V padPoint=l[3].a+guard.f*6.11f;
+                    oval(padPoint,{10.9f,16.79f,19.28f},dark,guard);
+                    oval(padPoint+guard.f*3.33f,{5.16f,13.11f,15.84f},vest,guard);
+                }else box(l[3].a+m.axes.f*6,{9,14,16},dark,m.axes);
                 box(toe-shoe.u*5,{25.2f,13.4f,4.4f},dark,shoe);
                 if(close){
                     sleeve(l[0].a-upper*7,l[0].a+upper*4,8.16f,8.82f,1.19f,coat);
@@ -189,8 +206,8 @@
                     V capMid=l[0].a+side*8+upper*2.25f;
                     V plate=unitV(side-upper*side.dot(upper));
                     Axes pad={plate.cross(upper),plate,upper};
-                    box(capMid,{13,4.96f,11.5f},vest,pad);
-                    box(capMid+plate*2.24f,{9.72f,2.24f,8.21f},pants,pad);
+                    oval(capMid-plate*1.3f,{17,9.71f,16.36f},vest,pad);
+                    oval(capMid+plate*1.85f,{12.41f,4.2f,11.91f},pants,pad);
                     for(float f:{-1.f,1.f})bar(capMid+plate*3.67f+pad.f*(f*3.8f),capMid+plate*3.67f+upper*3,1.12f,1.09f,color);
                     V elbow=l[0].b;
                     sleeve(elbow-upper*7,elbow-upper*4,8.76f,8.96f,1,vest);

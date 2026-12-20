@@ -23,6 +23,16 @@
         block(31,10,{11,5.4f,5.7f},grip);
         block(59,.6f,{3.8f,7.6f,8.2f},band);
         if(!near)return;
+        pipe(RunRig::tip,RunRig::tip+.28f,0,3.27f,rail);
+        pipe(RunRig::tip+.28f,RunRig::tip+.38f,0,2.61f,grip);
+        if(close){
+            oval(m.grip(36.96f,0,10),{.73f,4.46f,4.53f},Visor|0x558988,m.rifle);
+            for(float side:{-1.f,1.f}){
+                block(34,-.56f,{9,.39f,1.47f},grip,side*3.77f);
+                block(34,-.49f,{6,.17f,.29f},band,side*4);
+                block(53,3.36f,{14,.28f,.26f},hull,side*3.44f);
+            }
+        }
         pipe(61,76,0,2.77f,rail);
         pipe(74,RunRig::tip,0,4.1f,hull);
         pipe(78,80,0,4.25f,band);

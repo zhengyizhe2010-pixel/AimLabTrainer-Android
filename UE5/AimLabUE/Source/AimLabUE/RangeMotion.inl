@@ -36,9 +36,7 @@
         swimFast=swimming&&sprintStick&&pull>.5f;
         if(swimming){
             rate=swimFast?431.f:209.f;
-            float oldStroke=stroke;
-            stroke=std::remainder(stroke+d*(pull<.04f?2.1f:swimFast?7.9f:4.7f),Tau);
-            if(pull>.1f && (oldStroke<0)!=(stroke<0))splash=true;
+            paddle(d,pull);
         }
         wet=swimming?1.f:std::max(0.f,wet-d*.088f);
         float k=pull<.042f?0:rate/std::max(1.f,pull);

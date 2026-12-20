@@ -47,7 +47,7 @@
         rect(x-w/2,y-24,w,48,Ink,.82f);
         rect(x-w/2+15,y-9,17,5,hue);rect(x-w/2+21,y-15,5,17,hue);
         text(x-w/2+42,y-6,18,num(health)+" / 100",Cloud,0);
-        const char* status=shield>0?"重生保护":swimming?(swimFast?"快速游泳":"慢速游泳"):
+        const char* status=shield>0?"重生保护":swimming?(swimFast?"快速仰泳":"慢速游泳"):
             inside()?"室内":health<100&&damageAge>4.25f?"恢复中":"HP";
         text(x+w/2-14,y-6,16,status,hue,2);
         rect(x-w/2+13,y+9,w-26,7,Slate);

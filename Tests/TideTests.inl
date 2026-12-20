@@ -39,6 +39,7 @@
         t.emitPulse();assert(t.hits==1&&t.knockouts==1&&t.notices[0].damage==100);
         for(int j=0;j<5;j++)assert(pointsFor(7,j)==100);
         #include "PatrolTests.inl"
+        #include "SurfTests.inl"
         // Test the steps from inside both doors, including the return trip
         // down the same continuous ramp. No teleport between floors.
         // The spatial lookup must not skip boundary trunks.

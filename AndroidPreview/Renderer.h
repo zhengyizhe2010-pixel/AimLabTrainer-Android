@@ -352,8 +352,11 @@ void main(){
     float ripples=quality==0?wave:noise(p*vec2(4.12,8.75)+time*vec2(1.45,-1.28));
     float collar=length(body.xy-P.xy);
     vec2 sweep=(body.xy-P.xy)/max(1.,collar);
-    float wake=(1.-smoothstep(35.,173.,collar))*phase.z;
-    float rippleSin=sin(collar*.172-time*6.5+2.5*wave);
+    float wake=(1.-smoothstep(35.,173.,collar))*min(phase.z,1.);
+    float back=max(phase.z-1.,0.);
+    float drive=clamp(flash.z,0.,1.);
+    float rippleSin=sin(collar*.136-time*6.5+5.7*wave+2.43*crossWave);
+    wake*=.38+.62*drive;
     vec3 normal=normalize(vec3(wave-.5,crossWave-.5,2.92)+vec3(.29,-.21,.08)*(ripples-.5)
                       +vec3(sweep,0.)*(wake*.76*rippleSin));
     float fresnel=pow(1.-clamp(dot(normal,V),0.,1.),3.2);
@@ -367,7 +370,16 @@ void main(){
     foam+=smoothstep(.695,.86,crossWave*.75+ripples*.25)*.32;
     float dist=length(P-eye);
     if(phase.z>.5){
-        foam+=smoothstep(.48,.99,rippleSin)*wake*(.20+.38*ripples);
+        foam+=smoothstep(.46,.99,rippleSin)*wake*(.055+.26*ripples);
+        vec2 side=vec2(-basis.y,basis.x);
+        vec2 q=vec2(dot(body.xy-P.xy,basis.xy),dot(body.xy-P.xy,side));
+        float track=abs(abs(q.y)-(.23*max(0.,q.x)+24.+5.*sin(q.x*.05+time*3.)));
+        float trail=drive*(1.-smoothstep(43.,339.,q.x))*smoothstep(-61.,34.,q.x);
+        track=abs(track+14.*(wave-.42)+9.*(crossWave-.53));
+        foam+=trail*(1.-smoothstep(0.,10.+16.*back,track))*(.14+.48*back)*(.3+1.13*ripples);
+        float kick=length((q-vec2(112.,0.))*vec2(.74,1.));
+        foam+=drive*back*(1.-smoothstep(5.,48.,kick))*(.15+.69*ripples);
+
     }
     water=mix(water,vec3(.91,.99,1.),clamp(foam,0.,1.));
     frag=vec4(mix(water,vec3(.77,.878,.935),smoothstep(6400.,36000.,dist)*mix(1.,.31,smoothstep(1300.,10400.,eye.z))),1.);return;
@@ -479,9 +491,10 @@ void main(){
     local=vec3(dot(pos,along),dot(pos,across),pos.z);
     frameN=vec3(dot(n,along),dot(n,across),n.z);
  }
- bool rifle=kind==2 && gearId!=2 && (material==7||material==12);
+ bool rifle=kind==2 && (material==7||material==12);
+ bool prop=rifle || (kind==2 && (material==15||material==21));
  mat3 itemAxes=mat3(itemAlong,cross(itemUp,itemAlong),itemUp);
- if(rifle){
+ if(prop){
     local=transpose(itemAxes)*(P-itemOrigin);
     frameN=transpose(itemAxes)*n;
  }
@@ -512,7 +525,7 @@ void main(){
     vec4 albedo=texture(surfaces,vec3(at,float(layer)));
     vec4 detail=texture(surfaces,vec3(at,float(layer+1)));
     vec3 mapN=detail.xyz*2.-1.;
-    if(rifle){ A=itemAxes*A;B=itemAxes*B; }
+    if(prop){ A=itemAxes*A;B=itemAxes*B; }
     else if(hand){
        A=vec3(A.x*basis.x-A.y*basis.y,A.x*basis.y+A.y*basis.x,A.z);
        B=vec3(B.x*basis.x-B.y*basis.y,B.x*basis.y+B.y*basis.x,B.z);
@@ -624,7 +637,19 @@ void main(){
        vec3 reflected=atmosphere(ray);
        vec3 tint=clamp(.086+1.08*C,.1,1.);
        color=vec3(.168,.144,.131)*tint+reflected*tint*(.255+.80*smoothstep(-.18,.36,ray.z));
+       float fres=pow(1.-clamp(abs(dot(n,V)),0.,1.),4.);
+       float sky=smoothstep(-.11,.18,ray.z);
+       float line=1.-smoothstep(.012,.115,abs(ray.z-.09));
+       vec3 horizon=mix(vec3(.058,.081,.071),vec3(.66,.81,.97),sky);
+       color=mix(color,horizon*(.49+.51*tint),.17+.32*fres);
        color+=vec3(.19,.13,.06)*pow(max(dot(ray,L),0.),18.);
+       color+=line*vec3(.17,.19,.20)*(.37+.49*tint);
+       if(kind==2 && gearId==7){
+          float lens=clamp(length(local.yz-vec2(0.,9.36))/3.06,0.,1.);
+          color*=1.-.47*smoothstep(.71,.99,lens);
+          float halo=1.-smoothstep(.008,.07,abs(lens-.85));
+          color+=vec3(.12,.31,.36)*halo*(.58+.42*frameN.z);
+       }
     }
  }
  if(hand){
@@ -666,11 +691,35 @@ void main(){
         color*=vec3(1.11,.947,.84)*(.74+.47*line);
         color+=vec3(.16,.093,.041)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-.46,.67,.66)))),12.);
     }else{
-        float streak=noise(vec2(local.x*1.87,local.z*66.+local.y*53.));
-        float wear=smoothstep(.73,.88,streak)*(.37+.61*rim);
+        float span=abs(dFdx(local.x))+abs(dFdy(local.y))+fwidth(local.z);
+        float fine=1.-smoothstep(.16,.65,span);
+        float streak=noise(vec2(local.x*.83,local.z*11.+local.y*10.));
+        float wear=smoothstep(.69,.91,streak)*(.29+.61*rim)*fine;
         float clearcoat=pow(clamp(dot(n,normalize(V+vec3(-.28,.38,.864))),0.,1.),48.);
-        color=color*vec3(.876,.931,.987)+vec3(.106,.1,.088)*wear+vec3(.24,.27,.30)*clearcoat;
+        float skyStripe=1.-smoothstep(.06,.51,abs(reflect(-V,n).z-.36));
+        float edge=1.-smoothstep(.78,.994,max(abs(frameN.x),max(abs(frameN.y),abs(frameN.z))));
+        color=color*vec3(.888,.937,.995)+vec3(.14,.14,.13)*wear+vec3(.24,.27,.30)*clearcoat;
+        color+=vec3(.074,.09,.106)*skyStripe*(.43+rim+gloss);
+        color+=vec3(.116,.113,.099)*edge*(.41+.59*max(0.,n.z));
+        if(quality>0){
+            float grain=noise(vec2(.21*local.x,.63*(local.y+local.z)));
+            float rub=pow(max(dot(n,H),0.),13.)*(.25+.75*grain);
+            color+=vec3(.115,.116,.125)*rub;
+            color*=.968+.059*grain;
+        }
     }
+ }
+ if(quality>0 && kind>0 && (material==16||material==17||material==15)){
+    // Suppress subpixel threads at distance. The cloth sheen is broad,
+    // hide gets a tighter glint, rubber a shallow crosshatch.
+    vec2 twill=vec2(atlasUV.x+atlasUV.y,atlasUV.x-atlasUV.y);
+    float resolve=1.-smoothstep(.10,.54,max(fwidth(twill.x),fwidth(twill.y)));
+    float texel=sin(twill.x*11.7)*sin(twill.y*10.35);
+    float glint=pow(max(0.,dot(n,H)),material==17?23.:10.);
+    float fuzz=pow(rim,2.)*(.32+.68*max(0.,n.z));
+    color*=1.+(.022+(material==15?.062:.027))*texel*resolve;
+    color+=vec3(.075,.081,.089)*fuzz*(material==16?1.:.37);
+    color+=vec3(.129,.112,.103)*glint*(material==17?.79:.14);
  }
  if(kind==3 && material!=21){
     // Smooth fabric bounce and cloth edges. Lighting stays locked to
@@ -926,7 +975,7 @@ struct Renderer {
         glUniform1i(glGetUniformLocation(world,"indoor"),int(currentSite==1));
         glUniform1i(glGetUniformLocation(world,"village"),(currentSite>=2?currentSite-1:0));
         vec("body",ui.base());
-        vec("basis",Axes::rotation(ui.bodyYaw()).f);
+        vec("basis",Axes::rotation(ui.afloat()?ui.swimCourse:ui.bodyYaw()).f);
         glUniform1i(glGetUniformLocation(world,"externalView"),ui.thirdPerson()?1:0);
         auto view=ui.view();vec("eye",ui.eye());vec("forward",view.f);vec("right",view.r);vec("up",view.u);
         glUniform2f(glGetUniformLocation(world,"lens"),float(sy)/sx/ui.tanHalfVertical(),1/ui.tanHalfVertical());
@@ -935,8 +984,8 @@ struct Renderer {
         glUniform1i(glGetUniformLocation(world,"gearId"),ui.cfg.gear);
         vec("itemOrigin",pose.root);vec("itemAlong",pose.frame.f);vec("itemUp",pose.frame.u);
         vec("muzzle",pose.muzzle+pose.frame.f*4+pose.frame.u*2);
-        vec("flash",{ui.heat(),ui.wet,0});
-        vec("phase",{std::fmod(ui.visualTime,4096.f),float(ui.cfg.skinId),ui.afloat()?1.f:0.f});
+        vec("flash",{ui.heat(),ui.wet,ui.afloat()?ui.swimPower:0.f});
+        vec("phase",{std::fmod(ui.visualTime,4096.f),float(ui.cfg.skinId),ui.afloat()?1.f+ui.backAmount():0.f});
         int kind=glGetUniformLocation(world,"kind");
         castMoving(ui);
         glUniform1i(kind,0);room.visible(ui.eye(),view,ui.tanHalfVertical(),float(sx)/sy);glUniform1i(kind,1);targets.render();

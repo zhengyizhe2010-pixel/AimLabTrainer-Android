@@ -664,6 +664,7 @@ struct Scene {
                 box({-6.48f,-2.947f,-.61f},{2.58f,.15f,.22f},0xc68641);
             }
         }
+        #include "RangeFinish.inl"
         feedMesh(c);
         gloveMesh(c);
         root={};frame={};

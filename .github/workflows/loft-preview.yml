@@ -1,4 +1,4 @@
-name: AimLab 3.10 Tide Isle, animated patrols and vegetation clearance
+name: AimLab 3.20 Tide Isle, backstroke and sea soundscape
 on:
   push:
     branches: [ue5-prototype]
@@ -30,12 +30,12 @@ jobs:
           STUDIO_KIT=1 bash AndroidPreview/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimLabTrainer-v3.10-Tide
-          path: AndroidPreview/out/AimLabTrainer-v3.10-Tide.apk
+          name: AimLabTrainer-v3.20-Tide
+          path: AndroidPreview/out/AimLabTrainer-v3.20-Tide.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Tide-3.10-OfflineMixer
+          name: Tide-3.20-OfflineMixer
           path: AndroidPreview/out/mix-kit/
           if-no-files-found: error
       - name: Test the standard audio ARM64 package on a fresh Android 15 emulator

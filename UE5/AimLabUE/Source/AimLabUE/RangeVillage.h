@@ -120,7 +120,8 @@ struct RunRig {
                 .019f*wave*amount-.133f*r.turn));
         V base=r.base();
         waist=base+axes.apply({-4*settle,1.16f*wave*amount+2*r.turn,90-2.16f*std::cos(2*r.stride)*amount-flight*8-11*settle});
-        chest=waist+body.u*41;
+        float breath=std::sin(r.phase)*(.48f-.32f*cap(driving,0,1))*(1-.6f*r.raised);
+        chest=waist+body.u*(41+breath)+body.f*(.31f*breath);
         helmet=chest+body.u*14+axes.u*17+axes.f*(5.2f+driving)+axes.r*1.4f*r.scan;
         // One anchor chain drives the mesh, both palms and the projectile.
         float up=r.raised, carry=1-up;

@@ -51,10 +51,10 @@ sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v3.10-Tide.apk
+apk=out/AimLabTrainer-v3.20-Tide.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.tide
+app=com.aimlab.trainer.surf
 adb shell am start -W -n "$app/.RangeActivity"
 # Query the top window before sending gameplay commands. Wait only for named
 # emulator processes, never dismiss a game failure or change a physical device.
@@ -273,7 +273,7 @@ PY
     sleep 3
     take island-shot
     adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
-    if grep -E 'AimLab|com\.aimlab\.trainer\.tide' smoke/errors.txt; then exit 1; fi
+    if grep -E 'AimLab|com\.aimlab\.trainer\.surf' smoke/errors.txt; then exit 1; fi
     exit 0
 fi
 adb shell input tap "$((w*922/1000))" "$((h/4))"
@@ -454,4 +454,4 @@ check('gear-menu-4',324,386,'65f3da',True)
 check('bay-wardrobe',65,474,'ef8efd')
 PY
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
-if grep -E 'AimLab|com\.aimlab\.trainer\.tide' smoke/errors.txt; then exit 1; fi
+if grep -E 'AimLab|com\.aimlab\.trainer\.surf' smoke/errors.txt; then exit 1; fi

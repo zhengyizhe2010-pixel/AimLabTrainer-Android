@@ -45,6 +45,12 @@ struct OperatorBody {
             s5[i]=s3[i]*c2[i]+c3[i]*s2[i];c5[i]=c3[i]*c2[i]-s3[i]*s2[i];
         }
         for(auto p:rings){
+            if(cloth==0){
+                for(int i=0;i<seg;i++)
+                    around[count][i]=world+orient.apply({p.dx+p.x*X[i],p.dy+p.y*Y[i],p.z});
+                ++count;
+                continue;
+            }
             float a=.27f*p.z,b=.32f*p.z,e=.17f*p.z,f=.2f*p.z;
             const float ca=std::cos(a),sa=std::sin(a),cb=std::cos(b),sb=std::sin(b),
                         ce=std::cos(e),se=std::sin(e),cf=std::cos(f),sf=std::sin(f);
@@ -321,6 +327,28 @@ struct OperatorBody {
             m.bar({7.5f,s*9.62f,15.84f},{11.14f,s*6.2f,15.81f},.96f,.89f,detail);
         }
         headwear();
+        // Lower jaw tapers toward the chin. The seals follow the curved
+        // visor and cheek with a much narrower lip at the bridge.
+        skin({9.48f,0,0},{},rubber,{{.04f,.12f,.2f,-2.05f},{.53f,2.72f,3.4f,-1},
+            {1.25f,3.68f,4.69f,-.59f},{2.37f,4.1f,5.62f,-.22f},
+            {3.1f,4.3f,5.07f},{3.47f,3.94f,4.42f}},.83f,0,18);
+        skin({12.7f,0,0},{},carbon,{{3.08f,.64f,2.47f},{4.13f,1.24f,4.04f},
+            {7.14f,1.52f,3.41f},{8.66f,1.17f,2.16f},{10.44f,.72f,1.36f}},.74f,0,16);
+        for(float s:{-1.f,1.f}){
+            for(int j=0;j<4;j++){
+                float z=4.1f+j*.93f;
+                m.bar({14.14f,.39f*s,z},{13.78f,s*(3.33f-.22f*j),z+.56f},.32f,.33f,metal);
+            }
+            m.bar({14.41f,s*.68f,9.78f},{13.44f,s*3.55f,10.92f},.61f,.45f,rubber);
+            m.bar({-13.8f,s*7.31f,15.34f},{-10.57f,s*10.05f,10.21f},1.63f,.89f,edge);
+            m.bar({-10.57f,s*10.05f,10.21f},{-7.56f,s*10.37f,7.26f},1.53f,.9f,band);
+            m.tube({-11.23f,s*10.36f,11.05f},1.27f,.57f,metal,Scene::normalAxes({-.38f,s,0}));
+            // Raised cloth seam over the curved temple and the crown.
+            V last={-11.42f,s*9.68f,21};
+            const V path[]={{-6.67f,s*11.66f,22.45f},{-.75f,s*11.9f,22.35f},
+                {5.71f,s*10.64f,22.4f},{9.84f,s*8.44f,21.47f}};
+            for(V p:path){m.rod(last,p,.45f,edge);last=p;}
+        }
         m.root=save;m.frame=old;
     }
     #include "RangeGloves.inl"
@@ -330,6 +358,10 @@ struct OperatorBody {
         if(c.afloat()){swim();return;}
         m.root=origin;m.frame=yaw;
         V shoulders=toLocal(c.chest());
+        // Respiratory movement decays during travel and sight alignment.
+        float inhale=(.51f*std::sin(1.94f*c.visualTime)+.08f*std::sin(3.88f*c.visualTime))
+                   *(1-.85f*cap(travel,0,1))*(1-.87f*c.focus);
+        shoulders=shoulders+V{.29f,0,1}*inhale;
         float step=gait;
         float sway=travel*(1-.76f*air);
         float glide=inspection?0:c.slideMix;
@@ -359,11 +391,16 @@ struct OperatorBody {
         for(float side:{-1.f,1.f}){
             V a=pack+V{-8,side*9,13},b=pack+V{-8.35f,side*9,-12};
             m.bar(a,b,2.6f,1.14f,edge);
+            m.bar(a+V{-.61f,side*.86f,-.73f},b+V{-.61f,side*.86f,1.79f},.24f,.31f,trim);
             pad(a+V{-.1f,0,-9},1.8f,4,4,carbon);
             pad(a+V{-1.1f,0,-9},.47f,2.87f,1.73f,look.accent);
             V cap=mid+V{-.8f,side*20,13};
-            pad(cap,17,9,9,shirt,Axes::rotation(0,0,side*-.26f));
-            pad(cap+V{0,side*3,2},14,4,6,web,Axes::rotation(0,0,side*-.25f));
+            Axes capLine=Axes::rotation(0,-.073f,side*-.26f);
+            skin(cap,capLine,shirt,{{-5,6,4},{-3,9.5f,6.19f},{.94f,10.49f,6.44f},
+                {4.27f,8.3f,5.78f},{6.29f,5.36f,3.64f,-.57f},{6.77f,.1f,.1f,-1}},.86f,.27f);
+            skin(cap+V{0,side*3.18f,2},capLine,web,{{-2.64f,7,3.73f},{-2.12f,8.92f,4.83f},
+                {1.24f,8.3f,4.4f},{3.4f,5.87f,3.17f},{3.7f,.27f,.19f}},.72f,.09f);
+            m.bar(cap+V{-4,side*6.86f,2.27f},cap+V{3,side*6.86f,2.4f},.48f,.43f,trim);
             m.bar(cap+V{5,side*5,1},cap+V{-5,side*5,1},.47f,1.1f,look.accent);
         }
         pad(pack+V{-8.2f,0,7},1.05f,14.6f,8.2f,carbon);

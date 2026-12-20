@@ -1,4 +1,4 @@
-package com.aimlab.trainer.tide;
+package com.aimlab.trainer.surf;
 
 import android.app.Activity;
 import android.view.Gravity;
@@ -37,6 +37,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     private static native void resizeGL(long handle, int w, int h);
     private static native void input(long handle, int id, int event, float u, float v, long eventMs);
     private static native int drawFrame(long handle, float delta);
+    private static native int waterAudio(long handle);
     private static native byte[] changes(long handle);
 
     private GLSurfaceView view;
@@ -55,7 +56,9 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     }
     private SharedPreferences prefs;
     private SoundPool audio;
-    private final int[] effects = new int[23];
+    private final int[] effects = new int[31];
+    private int surfaceLoop;
+    private float surfLevel;
     private int m4Take,akTake;
     private long game;
     private long previous;
@@ -138,7 +141,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         loading.setGravity(Gravity.CENTER);
         loading.setBackgroundColor(0xff0e1d28);
         loading.setClickable(true);
-        loadingLine("A I M L A B     /     3.10",15,0xff6cede0);
+        loadingLine("A I M L A B     /     3.20",15,0xff6cede0);
         loadingLine("潮汐岛",32,0xfff9f7ee);
         loadingLine("正在载入场景…",15,0xffb9c9d0);
         stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
@@ -169,7 +172,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     @Override protected void onPause() {
         running = false;
         Choreographer.getInstance().removeFrameCallback(this);
-        view.queueEvent(() -> { input(game,0,4,0,0,0); save(); previous=0; });
+        view.queueEvent(() -> { input(game,0,4,0,0,0); stopSea(); save(); previous=0; });
         view.onPause();
         super.onPause();
     }
@@ -240,6 +243,27 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         });
     }
     @Override public void onSurfaceChanged(GL10 gl,int width,int height){ resizeGL(game,width,height); }
+    private void stopSea(){
+        if(surfaceLoop!=0)audio.stop(surfaceLoop);
+        surfaceLoop=0;surfLevel=0f;
+    }
+    private void mixSea(int flags,float dt){
+        if((flags&1)!=0)audio.play(effects[23],.69f,.69f,2,0,1f);
+        if((flags&2)!=0)audio.play(effects[24],.46f,.46f,1,0,1f);
+        if((flags&128)==0){stopSea();return;}
+        boolean fast=(flags&64)!=0;
+        float goal=(flags&32)==0?.084f:fast?.22f:.144f;
+        surfLevel+=(goal-surfLevel)*Math.min(1,Math.max(0,dt)*7.5f);
+        if(surfaceLoop==0)surfaceLoop=audio.play(effects[29],surfLevel,surfLevel,2,-1,1f);
+        else audio.setVolume(surfaceLoop,surfLevel,surfLevel);
+        for(int side=0;side<2;++side)if((flags&(4<<side))!=0){
+            boolean left=(side==0)==fast;
+            float level=fast?.59f:.41f;
+            audio.play(effects[(fast?27:25)+side],level*(left?1f:.62f),
+                level*(left?.62f:1f),1,0,.96f+variation.nextFloat()*.08f);
+        }
+        if((flags&16)!=0)audio.play(effects[30],.19f,.19f,0,0,.94f+.12f*variation.nextFloat());
+    }
     @Override public void onDrawFrame(GL10 gl){
         if (!ready) return;
         long now = System.nanoTime();
@@ -256,11 +280,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         if(quality!=nextQ)quality=nextQ;
         if(target!=nextRate)target=nextRate;
         boolean interior=(info & (1<<24))!=0;
-        if((info & (1<<25))!=0){
-            boolean fast=(info & (1<<26))!=0;
-            float amp=fast?.37f:.22f;
-            audio.play(effects[21],amp,amp,0,0,(fast?1.04f:.89f)+variation.nextFloat()*.12f);
-        }
+        mixSea((info & (1<<25))==0?0:waterAudio(game),dt);
         int patrol=(info>>>29)&3;
         if(patrol!=0 && effects[10]!=0){
             float left=patrol==3?.16f:.37f, right=patrol==1?.16f:.37f;

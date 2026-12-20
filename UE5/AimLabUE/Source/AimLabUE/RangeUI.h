@@ -299,7 +299,7 @@ struct UI:Course {
             for(int j:{-1,1})for(float h:{-1.24f,-1.10f})seg(j*.14f,h+.09f,0,h,.045f);
             if(sprinting||sliding()||swimming){
                 rect(x-35,y-r*1.5f-14,70,28,Ink,.82f);
-                text(x,y-r*1.5f,18,swimming?(swimFast?"快游":"慢游"):sliding()?"滑铲":"疾跑",Mint);
+                text(x,y-r*1.5f,18,swimming?(swimFast?"仰泳":"慢游"):sliding()?"滑铲":"疾跑",Mint);
             }
             fg=saved;
             for(int j=0;j<4;j++){
@@ -379,7 +379,7 @@ struct UI:Course {
         for(int i=0;i<Controls;i++)icon(i);
         if(swimming){
             rect(x-157,height-146,314,38,Ink,.84f);
-            text(x,height-127,17,"轻推慢游   /   向前推到底快游",Mint);
+            text(x,height-127,17,"轻推慢游   /   向前推到底仰泳",Mint);
             return;
         }
         if(scoped())return;
@@ -407,7 +407,7 @@ struct UI:Course {
             text(x,height-129,16,hint,Mint);
         }else if(clock<4 && !zoom && !shots && !right && !forward && !duck && !sliding()){
             rect(x-223,height-147,446,40,Ink,.84f);
-            text(x,height-127,18,island()?"右侧入海    轻推慢游    上推到底快游":"摇杆上推疾跑    单击蹲下    双击滑铲");
+            text(x,height-127,18,island()?"右侧入海    轻推慢游    上推到底仰泳":"摇杆上推疾跑    单击蹲下    双击滑铲");
         }
     }
     void editor(){
@@ -439,7 +439,7 @@ struct UI:Course {
         rect(left-26,y-26,908,4,Mint);
         const char* title=screen==Pause?"训练暂停":screen==Options?"操作与画面":screen==Sessions?"场景与模式":screen==Loadout?"切换装备":"本轮成绩";
         text(left,y+28,33,title,Cloud,0);
-        text(left+245,y+31,16,preview?"TIDE ISLE   /   3.10   ·   310":"TIDE ISLE   /   3.10      AIMLAB",Mint,0);
+        text(left+245,y+31,16,preview?"TIDE ISLE   /   3.20   ·   320":"TIDE ISLE   /   3.20      AIMLAB",Mint,0);
         if(screen!=Results)tile(left+748,y+2,108,53,screen==Pause?"继续":"返回",Back,0,19);
         rect(left,y+78,856,1,Slate);
         if(screen==Options){
