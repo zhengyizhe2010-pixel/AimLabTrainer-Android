@@ -12,7 +12,7 @@
         duckAt=-4;slideVector={};
     }
     void stanceTap(double stamp=-1){
-        if(screen!=Live || sliding() || lift>1 || liftSpeed>0)return;
+        if(screen!=Live || swimming || sliding() || lift>1 || liftSpeed>0)return;
         // Android event time is independent of dropped rendering frames.
         const double now=stamp>=0?stamp:double(travelClock);
         const double gap=now-duckAt;
@@ -30,9 +30,17 @@
     void moveSelf(float d){
         travelClock+=d;slideRecovery=std::max(0.f,slideRecovery-d);
         const float pull=std::sqrt(right*right+forward*forward);
-        sprinting=sprintStick&&forward>.5f&&!duck&&!zoom&&!sliding()&&!firing&&refill<=0&&lift<=0;
+        sprinting=!swimming&&sprintStick&&forward>.5f&&!duck&&!zoom&&!sliding()&&!firing&&refill<=0&&lift<=0;
         sprintMix=smooth(sprintMix,sprinting?1.f:0.f,12,d);
         float rate=duck?174.f:zoom?212.f:sprinting?634.f:403.f;
+        swimFast=swimming&&sprintStick&&pull>.5f;
+        if(swimming){
+            rate=swimFast?431.f:209.f;
+            float oldStroke=stroke;
+            stroke=std::remainder(stroke+d*(pull<.04f?2.1f:swimFast?7.9f:4.7f),Tau);
+            if(pull>.1f && (oldStroke<0)!=(stroke<0))splash=true;
+        }
+        wet=swimming?1.f:std::max(0.f,wet-d*.088f);
         float k=pull<.042f?0:rate/std::max(1.f,pull);
         V desired=Axes::rotation(yaw).apply({forward*k,right*k,0});
         if(sliding()){
@@ -40,9 +48,9 @@
             float glide=179+654*t*(.82f+.18f*t);
             velocity=slideVector*glide+desired*(.14f*(1-t));
             slideLeft=std::max(0.f,slideLeft-d);
-        }else velocity=velocity+(desired-velocity)*(1-std::exp(-(k>0?17:22)*d));
+        }else velocity=velocity+(desired-velocity)*(1-std::exp(-(swimming?6.f:k>0?17.f:22.f)*d));
         V intended=pos+velocity*d;
-        if(cfg.site==2)pos=slideTown(pos,intended,36);
+        if(cfg.site>=2)travelSurface(intended);
         else {pos.x=cap(intended.x,-437,474);pos.y=cap(intended.y,-753,753);}
         if(pos.x!=intended.x)velocity.x=0;
         if(pos.y!=intended.y)velocity.y=0;
@@ -57,7 +65,7 @@
         walk+=Tau*std::min(3.f,magnitude/std::max(72.f,stride*cap(magnitude/215,.41f,1.f)))*d
             *(1-slideMix)*(lift>2?.31f:1.f);
         if(walk>10000)walk=std::fmod(walk,Tau*100);
-        liftSpeed-=960*d;lift+=liftSpeed*d;
+        liftSpeed-=(liftSpeed>0?1100.f:1590.f)*d;lift+=liftSpeed*d;
         if(lift<0)lift=liftSpeed=0;
         crouch=smooth(crouch,duck?1.f:0.f,sliding()?26:13,d);
         crouch=std::min(crouch,1-slideMix);

@@ -243,9 +243,12 @@ struct Scene {
         }
     }
     #include "RangeStudio.inl"
+    #include "RangeHomes.inl"
+    #include "RangeIsland.inl"
     #include "RangeTown.inl"
     #include "RangeRunners.inl"
     void hall(int site=0){
+        if(site==3){islandMap();return;}
         if(site==1){studio();return;}
         if(site==2){town();return;}
         triangles.clear();solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
@@ -328,7 +331,7 @@ struct Scene {
         // Keep the wardrobe stage isolated even if a runner paused right
         // at the inspection origin. The simulation is resumed on return.
         if(c.screen==Inspect)return;
-        if(c.cfg.site==2){
+        if(c.cfg.site>=2){
             Axes cameraAxes=c.view();V camera=c.eye(),axis=cameraAxes.f;
             float tangent=c.tanHalfVertical();
             bool fast=c.cfg.rate>=4&&c.screen!=Inspect;
@@ -341,12 +344,12 @@ struct Scene {
                        std::abs(separation.dot(cameraAxes.u))>(z+135)*tangent+200)continue;
                 }
                 if(c.screen!=Flight&&c.thirdPerson()&&z<(c.head()-camera).dot(axis)-32&&z>=-55 &&
-                   std::abs(separation.dot(c.view().r))<46)continue;
-                runner(c.crowd[i],i,camera,axis,fast);
+                   std::abs(separation.dot(cameraAxes.r))<46)continue;
+                runner(c.crowd[i],i,camera,axis,fast,tangent/.55f);
             }
         }
         Axes facing=Axes::rotation(0,Tau/4);
-        if(c.cfg.site!=2)for(int i=0;i<5;i++){
+        if(c.cfg.site<2)for(int i=0;i<5;i++){
             const auto& m=c.marks[i];
             V b=m.p;b.z=10;
             tube(b,99,12,0x243038);tube(b+V{0,0,8},74,6,0x67706b);
@@ -391,6 +394,15 @@ struct Scene {
     void fragments(const ShotFX& fx,float t){
         if(t<0||t>.42f||fx.material<0)return;
         Axes plane=normalAxes(fx.normal);
+        if(fx.material==27){
+            for(int i=0;i<15;i++){
+                float q=fx.rnd(14+i)*Tau;
+                V v={98*std::cos(q),98*std::sin(q),59+fx.rnd(34+i)*202};
+                V p=fx.impact+v*t-V{0,0,487*t*t};
+                if(p.z>0)box(p,{1.45f,1.52f,5.5f},0xcffaff,normalAxes(unitV(v)));
+            }
+            return;
+        }
         bool metal=fx.plate||fx.material==12;
         for(int i=0;i<(metal?6:12);i++){
             float q=fx.rnd(47+i)*Tau,u=t+.005f,life=.15f+.24f*fx.rnd(27+i);
@@ -410,6 +422,10 @@ struct Scene {
     // Art-directed view models, built in camera space. No game assets are imported.
     void handheld(const Course& c,bool withOperator=true){
         triangles.clear();solids.clear();
+        if(c.afloat()||c.scoped()){
+            if(withOperator&&c.thirdPerson())operatorMesh(c);
+            return;
+        }
         bool ak=c.cfg.gear==1,pistol=c.cfg.gear==2;
         const auto v=c.pose();root=v.root;frame=v.frame;
         const float recoil=cap(c.flare/.07f,0,1);
@@ -465,6 +481,8 @@ struct Scene {
                 solids[i].p=solids[i].p-frame.f*(recoil*1.9f);
             }
             bolt(3,-2.05f,-1.12f,.73f);
+        }else if(c.cfg.gear==7){
+            #include "RangeM200.inl"
         }else if(c.cfg.gear>=5){
             #include "RangeKit.inl"
         }else if(c.cfg.gear>=3){

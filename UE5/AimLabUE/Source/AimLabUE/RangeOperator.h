@@ -29,6 +29,7 @@ struct OperatorBody {
     struct Ring{float z,x,y,dx=0,dy=0;};
     void skin(V base,Axes frame,uint32_t tint,std::initializer_list<Ring> rings,
               float square=1,float cloth=0,int seg=16){
+        if(!inspection&&c.cfg.rate>=3)seg=std::max(10,seg*3/4);
         std::array<V,32> around[20];
         std::array<SurfaceVertex,32> prev{},now{};
         int count=0;
@@ -45,10 +46,12 @@ struct OperatorBody {
         }
         for(auto p:rings){
             float a=.27f*p.z,b=.32f*p.z,e=.17f*p.z,f=.2f*p.z;
+            const float ca=std::cos(a),sa=std::sin(a),cb=std::cos(b),sb=std::sin(b),
+                        ce=std::cos(e),se=std::sin(e),cf=std::cos(f),sf=std::sin(f);
             for(int i=0;i<seg;i++){
                 float x=X[i],y=Y[i];
-                float warp=cloth*(.035f*(s5[i]*std::cos(a)+c5[i]*std::sin(a))+.029f*(c3[i]*std::cos(b)+s3[i]*std::sin(b)));
-                float dz=cloth*(.63f*(s2[i]*std::cos(e)+c2[i]*std::sin(e))+.57f*(c3[i]*std::cos(f)+s3[i]*std::sin(f)));
+                float warp=cloth*(.035f*(s5[i]*ca+c5[i]*sa)+.029f*(c3[i]*cb+s3[i]*sb));
+                float dz=cloth*(.63f*(s2[i]*ce+c2[i]*se)+.57f*(c3[i]*cf+s3[i]*sf));
                 around[count][i]=world+orient.apply({p.dx+p.x*x*(1+warp),p.dy+p.y*y*(1+warp),p.z+dz});
             }
             ++count;
@@ -308,7 +311,9 @@ struct OperatorBody {
     }
     #include "RangeGloves.inl"
     #include "RangeWardrobe.inl"
+    #include "RangeSwim.inl"
     void build(){
+        if(c.afloat()){swim();return;}
         m.root=origin;m.frame=yaw;
         V shoulders=toLocal(c.chest());
         float step=gait;
@@ -330,6 +335,26 @@ struct OperatorBody {
         V mid=shoulders+V{-1.3f,0,-14};
         pivot(shoulders,upper);
         armor(mid);
+        // Raised roll-top, offset webbing, adjustable tension straps and a
+        // sculpted shoulder seam follow the breastplate instead of the pelvis.
+        const auto& look=outfit(c.cfg.skinId);
+        V pack=mid+V{-23,0,1};
+        pad(pack,9,27,28,bag,Axes::rotation(0,.07f));
+        pad(pack+V{-4,0,8},6.6f,28,11,shirtFold,Axes::rotation(0,.1f));
+        pad(pack+V{-5,0,-6},5.9f,23,12,web);
+        for(float side:{-1.f,1.f}){
+            V a=pack+V{-8,side*9,13},b=pack+V{-8.35f,side*9,-12};
+            m.bar(a,b,2.6f,1.14f,edge);
+            pad(a+V{-.1f,0,-9},1.8f,4,4,carbon);
+            pad(a+V{-1.1f,0,-9},.47f,2.87f,1.73f,look.accent);
+            V cap=mid+V{-.8f,side*20,13};
+            pad(cap,17,9,9,shirt,Axes::rotation(0,0,side*-.26f));
+            pad(cap+V{0,side*3,2},14,4,6,web,Axes::rotation(0,0,side*-.25f));
+            m.bar(cap+V{5,side*5,1},cap+V{-5,side*5,1},.47f,1.1f,look.accent);
+        }
+        pad(pack+V{-8.2f,0,7},1.05f,14.6f,8.2f,carbon);
+        m.digit(pack+V{-8.91f,-3,7},6,look.number/10,look.accent,false);
+        m.digit(pack+V{-8.91f,3,7},6,look.number,look.accent,false);
         V hips=hip-shoulders;
         tailoring(shoulders,shoulders+V{hips.dot(upper.f),hips.dot(upper.r),hips.dot(upper.u)});
         // Contoured rear yoke, channel stitching and two shoulder adjusters.

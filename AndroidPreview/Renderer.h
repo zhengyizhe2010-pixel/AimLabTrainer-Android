@@ -11,6 +11,17 @@ struct Batch {
     std::vector<Vertex> vertices;
     GLuint vbo=0,vao=0;
     GLsizei count=0;
+    // Reuse unit circles across the thousands of curved parts in a frame.
+    struct Circles {
+        V rim[45][45],mid[45][45];
+        Circles(){
+            for(int n:{9,14,44})for(int j=0;j<=n;j++){
+                const float a=Tau*j/n,b=a-Tau/(2*n);
+                rim[n][j]={std::cos(a),std::sin(a),0};
+                mid[n][j]={std::cos(b),std::sin(b),0};
+            }
+        }
+    };
     void expand(const Solid& s){
         V color=rgb(s.tint&0xffffffu);
         V a=s.basis.f*(s.size.x*.5f),b=s.basis.r*(s.size.y*.5f),c=s.basis.u*(s.size.z*.5f);
@@ -23,7 +34,7 @@ struct Batch {
             uint32_t seed=uint32_t(1531+int(std::abs(s.p.y)*317+std::abs(s.p.x)*1127));
             auto rnd=[&](){seed=seed*1664525u+1013904223u;return float(seed>>8)/16777216.f;};
             bool large=s.size.x>130;
-            int total=large?25:(s.size.x<28?8:16);
+            int total=large?19:(s.size.x<28?7:13);
             for(int j=0;j<total;j++){
                 float angle=j*2.399963f+rnd()*.37f;
                 float z=(j+.5f)*2.f/total-1.f,r=std::sqrt(1-z*z);
@@ -43,14 +54,18 @@ struct Batch {
             return;
         }
         if(s.oval){
-            const int seg=(s.tint>>24)==8?8:14;
-            const int rows=seg/2;
-            auto point=[&](int i,int j){
-                float t=Tau*j/seg,phi=Tau*(float(i)/rows-.5f)*.5f;
-                float dx=std::cos(phi)*std::cos(t),dy=std::cos(phi)*std::sin(t),dz=std::sin(phi);
-                V normal=Scene::unitV(s.basis.apply({dx/s.size.x,dy/s.size.y,dz/s.size.z}));
-                vert(a*dx+b*dy+c*dz,normal);
-            };
+            constexpr int seg=14,rows=seg/2;
+            static const Circles rings;
+            Vertex mesh[rows+1][seg];
+            for(int i=0;i<=rows;i++){
+                float phi=Tau*(float(i)/rows-.5f)*.5f,co=std::cos(phi),dz=std::sin(phi);
+                for(int j=0;j<seg;j++){
+                    V xy=rings.rim[seg][j]*co;
+                    V normal=Scene::unitV(s.basis.apply({xy.x/s.size.x,xy.y/s.size.y,dz/s.size.z}));
+                    mesh[i][j]={s.p+a*xy.x+b*xy.y+c*dz,normal,color,s.lit?1.f:float(s.tint>>24)};
+                }
+            }
+            auto point=[&](int i,int j){vertices.push_back(mesh[i][j%seg]);};
             for(int i=0;i<rows;i++)for(int j=0;j<seg;j++){
                 point(i,j);point(i+1,j);point(i+1,j+1);
                 point(i,j);point(i+1,j+1);point(i,j+1);
@@ -64,9 +79,10 @@ struct Batch {
         }else{
             int countSides=s.size.x>35?44:(s.size.x<10?9:14);V p=a;
             for(int j=1;j<=countSides;j++){
-                float phi=j*Tau/countSides;
-                V q=a*std::cos(phi)+b*std::sin(phi);
-                V n=s.basis.f*std::cos(phi-Tau/(2*countSides))+s.basis.r*std::sin(phi-Tau/(2*countSides));
+                static const Circles rings;
+                V t=rings.rim[countSides][j],m=rings.mid[countSides][j];
+                V q=a*t.x+b*t.y;
+                V n=s.basis.f*m.x+s.basis.r*m.y;
                 quad(p-c,q-c,q+c,p+c,n);
                 for(float d:{1.f,-1.f}){
                     V axis=s.basis.u*d;
@@ -76,8 +92,62 @@ struct Batch {
             }
         }
     }
+    struct Chunk {V center;float radius;int start,count;};
+    std::vector<Chunk> chunks;
+    void bakeChunks(const Scene& scene){
+        // Local batches stay in a single VBO. Vectors are released once the
+        // buffer is uploaded. Large surfaces and horizon use their own range.
+        using Cell=std::pair<int,int>;
+        std::map<Cell,std::vector<const Solid*>> groups;
+        auto key=[](V p){return Cell{int(std::floor(p.x/1850)),int(std::floor(p.y/1850))};};
+        for(auto& s:scene.solids){
+            bool wide=(s.tint>>24)==14||s.size.x>2300||s.size.y>2300;
+            groups[wide?Cell{100,100}:key(s.p)].push_back(&s);
+        }
+        std::map<Cell,std::vector<int>> refs;
+        for(int i=0;i<int(scene.triangles.size());i+=3){
+            auto& t=scene.triangles[i];
+            Cell cell=(t.tint>>24)==27&&(std::abs(t.p.x)>=19000||std::abs(t.p.y)>=19000)?
+                Cell{100,100}:key(t.p);
+            refs[cell].push_back(i);groups[cell];
+        }
+        for(auto& pair:groups){
+            size_t at=vertices.size();
+            for(auto s:pair.second)expand(*s);
+            auto ref=refs.find(pair.first);
+            if(ref!=refs.end())for(int i:ref->second)for(int j=i;j<i+3;j++){
+                auto& t=scene.triangles[j];vertices.push_back({t.p,t.n,rgb(t.tint&0xffffff),float(t.tint>>24)});
+            }
+            if(at==vertices.size())continue;
+            V min{1.e6f,1.e6f,1.e6f},max=min*(-1);
+            for(size_t j=at;j<vertices.size();j++){
+                auto q=vertices[j].at;
+                min={std::min(q.x,min.x),std::min(q.y,min.y),std::min(q.z,min.z)};
+                max={std::max(q.x,max.x),std::max(q.y,max.y),std::max(q.z,max.z)};
+            }
+            V d=max-min;
+            chunks.push_back({(min+max)*.5f,pair.first.first==100?1e6f:std::sqrt(d.dot(d))*.501f,int(at),int(vertices.size()-at)});
+        }
+    }
+    void visible(V eye,Axes view,float ty,float aspect){
+        glBindVertexArray(vao);
+        float tx=ty*aspect,lx=std::sqrt(1+tx*tx),ly=std::sqrt(1+ty*ty);
+        int first=0,n=0;
+        for(auto& c:chunks){
+            V q=c.center-eye;float depth=q.dot(view.f);
+            if(depth< -c.radius||std::abs(q.dot(view.r))>depth*tx+c.radius*lx||
+               std::abs(q.dot(view.u))>depth*ty+c.radius*ly)continue;
+            if(first+n!=c.start){if(n)glDrawArrays(GL_TRIANGLES,first,n);first=c.start;n=0;}
+            n+=c.count;
+        }
+        if(n)glDrawArrays(GL_TRIANGLES,first,n);
+    }
     void upload(const Scene& scene,bool fixed=false){
-        vertices.clear();
+        vertices.clear();chunks.clear();
+        if(fixed){
+            vertices.reserve(scene.triangles.size()+scene.solids.size()*92);
+            bakeChunks(scene);stream(true);return;
+        }
         for(auto& s:scene.solids)expand(s);
         if(vertices.capacity()<vertices.size()+scene.triangles.size())
             vertices.reserve(vertices.size()+scene.triangles.size()+8192);
@@ -123,14 +193,14 @@ void main() {
  vec3 L=normalize(vec3(-.79,-.91,1.26));
  vec3 T=normalize(cross(L,vec3(0,0,1)));
  vec3 R=cross(T,L);
- vec3 q=at-vec3(village==1?1110.:600.,0,140);
- float span=village==1?4520.:2440.;
- vec3 lightSpace=vec3(dot(q,T)/span,dot(q,R)/span,-dot(q,L)/5820.);
+ vec3 q=at-vec3(village==2?0.:village==1?1110.:600.,0,140);
+ float span=village==2?17900.:village==1?4520.:2440.;
+ vec3 lightSpace=vec3(dot(q,T)/span,dot(q,R)/span,-dot(q,L)/(village==2?26600.:5820.));
  gl_Position=shadowPass==1?vec4(lightSpace,1.):vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,1.00012*w-6.00036,w);
  shadowPosition=.5*lightSpace+.5;
  material=int(surface+.5); P=material==14?at+eye:at; N=normal; C=col;
  if(shadowPass==0 && material==14)gl_Position.z=gl_Position.w*.999999;
- if(shadowPass==1 && material==14)gl_Position=vec4(2.,2.,2.,1.);
+ if(shadowPass==1 && (material==14||material==27))gl_Position=vec4(2.,2.,2.,1.);
 }
 )GL";
 constexpr const char* WorldFS=R"GL(#version 300 es
@@ -140,7 +210,7 @@ in vec3 P,N,C,shadowPosition;
 flat in int material;
 uniform vec3 eye,forward;
 uniform int kind,quality,shadowPass;
-uniform vec3 muzzle,flash,body,basis;
+uniform vec3 muzzle,flash,body,basis,phase;
 uniform int externalView,indoor,gearId,village;
 uniform vec3 itemOrigin,itemAlong,itemUp;
 uniform highp sampler2DArray surfaces;
@@ -161,7 +231,7 @@ float fbm(vec2 p){
  return noise(p)*.53+noise(p*2.12)*.29+noise(p*4.28)*.13+noise(p*9.32)*.05;
 }
 float movingShadow(){
- if(quality==0||kind!=0||P.z>269.||indoor==1)return 1.;
+ if(quality==0||kind!=0||P.z>(village==2?1550.:595.)||indoor==1)return 1.;
  vec3 q=shadowPosition;
  if(any(greaterThan(abs(q.xy-.5),vec2(.498))))return 1.;
  vec2 coord=q.xy*1536.-.5,f=fract(coord);
@@ -213,7 +283,8 @@ void main(){
    float scallop=noise(d*4.6+seed);
    float fine=1.-smoothstep(.04,.39,px);
    float rough=.52*(pit-.5)+.26*(chip-.5)+.33*(scallop-.5)+fine*(.17*(grit-.5)+.085*(speck-.5));
-   float core=r+rough*.66;
+   float depthShade=1.-abs(dot(n,V));
+   float core=r+rough*.76+depthShade*.22*dot(d,vec2(.52,-.83));
    float edge=r+rough*1.21+.18*(grit-.5);
    bool metal=material==22,wood=material==23,brick=material==24,glass=material==25;
    float cut=metal?.78:.96;
@@ -241,7 +312,7 @@ void main(){
    float lip=.58-.37*d.y+.23*d.x+.62*(chip-.5)+fine*gritLight;
    vec3 clay=metal?vec3(.78,.73,.63):brick?vec3(.79,.451,.275):wood?vec3(.74,.49,.29):glass?vec3(.69,.88,.99):vec3(.75,.69,.59);
    vec3 deep=vec3(.048,.037,.034)*(.65+.32*pit+.34*grit);
-   vec3 rock=clay*max(.13,lip);
+   vec3 rock=clay*max(.09,lip+.16*(scallop-.5))*(.54+.46*smoothstep(.36,.79,core));
    float bevel=smoothstep(.35,.71,core);
    vec3 col=mix(deep,rock,bevel*bevel);
    float bevelLight=(1.-smoothstep(.04,.147,abs(core-.707)))*max(0.,.2-d.y*.46);
@@ -250,7 +321,7 @@ void main(){
    if(dust&&r>cut&&!hair)col=clay*(.7+.38*grit);
    float vis=shadow(max(.0,dot(n,normalize(vec3(-.79,-.91,1.26)))));
    col*=.69+.31*vis;
-   col=mix(col,vec3(.75,.8,.85),.53*smoothstep(890.,village==1?8730.:4950.,length(eye-P)));
+   col=mix(col,vec3(.75,.8,.85),.53*smoothstep(890.,village==2?20400.:village==1?8730.:4950.,length(eye-P)));
    frag=vec4(col,1.);return;
  }
  if(material==8){
@@ -260,10 +331,65 @@ void main(){
    float l=dot(n,normalize(vec3(-.79,-.91,1.26)))*.5+.5;
    vec3 albedo=foliage.rgb/max(.46,foliage.a);
    vec3 lit=albedo*vec3(1.31,.98,.87)*C.z*(.48+.8*l*shadow(l));
-   frag=vec4(mix(lit+vec3(.017,.032,.028),vec3(.75,.87,1.),smoothstep(790.,village==1?7160.:4400.,length(P-eye))*.57),1.);return;
+   frag=vec4(mix(lit+vec3(.017,.032,.028),vec3(.75,.87,1.),smoothstep(790.,village==2?20900.:village==1?7160.:4400.,length(P-eye))*.57),1.);return;
  }
  if(shadowPass==1){frag=vec4(1.);return;}
- if(material==14){frag=vec4(atmosphere(-V),1.);return;}
+ if(material==14){
+    vec3 sky=atmosphere(-V);
+    if(village==2){
+        float horizon=smoothstep(.01,.36,-V.z);
+        sky=mix(vec3(.77,.878,.935),sky*vec3(.78,.91,1.08),horizon);
+        sky+=vec3(.20,.159,.091)*pow(max(0.,dot(-V,normalize(vec3(-.79,-.91,1.26)))),18.);
+    }
+    frag=vec4(sky,1.);return;
+ }
+ if(material==27){
+    float time=phase.x;
+    vec2 p=P.xy*.0081;
+    float depth=clamp(C.r,0.,1.);
+    float wave=noise(p*.84+vec2(.49,-.27)*time);
+    float crossWave=noise(p*vec2(1.05,2.91)-vec2(.45,.91)*time);
+    float ripples=quality==0?wave:noise(p*vec2(4.12,8.75)+time*vec2(1.45,-1.28));
+    float collar=length(body.xy-P.xy);
+    vec2 sweep=(body.xy-P.xy)/max(1.,collar);
+    float wake=(1.-smoothstep(35.,173.,collar))*phase.z;
+    float rippleSin=sin(collar*.172-time*6.5+2.5*wave);
+    vec3 normal=normalize(vec3(wave-.5,crossWave-.5,2.92)+vec3(.29,-.21,.08)*(ripples-.5)
+                      +vec3(sweep,0.)*(wake*.76*rippleSin));
+    float fresnel=pow(1.-clamp(dot(normal,V),0.,1.),3.2);
+    float light=dot(reflect(-V,normal),normalize(vec3(-.79,-.91,1.26)));
+    vec3 deep=mix(vec3(.19,.77,.72),vec3(.035,.32,.48),smoothstep(0.,.9,depth));
+    vec3 water=deep*(.83+.24*wave+.14*crossWave)+vec3(.016,.042,.052)*ripples;
+    water=mix(water,vec3(.62,.84,.92),.63*fresnel);
+    water+=vec3(1.,.96,.82)*1.7*pow(max(light,0.),128.);
+    float lace=depth+.029*sin(p.x+p.y+time*2.)+.07*(wave-.5)+.04*(ripples-.5);
+    float foam=(1.-smoothstep(.011,.038,abs(lace-.039)))*(.55+.45*crossWave);
+    foam+=smoothstep(.695,.86,crossWave*.75+ripples*.25)*.32;
+    float dist=length(P-eye);
+    if(phase.z>.5){
+        foam+=smoothstep(.48,.99,rippleSin)*wake*(.20+.38*ripples);
+    }
+    water=mix(water,vec3(.91,.99,1.),clamp(foam,0.,1.));
+    frag=vec4(mix(water,vec3(.77,.878,.935),smoothstep(6400.,36000.,dist)*mix(1.,.31,smoothstep(1300.,10400.,eye.z))),1.);return;
+ }
+ if(material==28){
+    float blend=smoothstep(.15,.81,C.r+.26*(noise(P.xy*.013)-.5));
+    vec3 meadow=texture(surfaces,vec3(P.xy/311.,16.)).rgb;
+    float grit=noise(P.xy*.31),patches=noise(P.xy*.0029);
+    if(quality>0){
+        vec3 detail=texture(surfaces,vec3(P.xy/139.,18.)).rgb;
+        grit=mix(grit,dot(detail,vec3(.35,.55,.1)),.58);
+    }
+    vec3 lawn=meadow*vec3(.89,1.05,.74)*(.84+.38*patches);
+    lawn=mix(lawn,vec3(.412,.525,.22),.27);
+    vec3 sand=vec3(.90,.785,.57)*(.93+.106*grit+.097*(patches-.5));
+    sand*=.66+.34*smoothstep(0.,53.,P.z);
+    float lambert=max(0.,dot(n,normalize(vec3(-.79,-.91,1.26))));
+    float shade=min(movingShadow(),shadow(lambert));
+    vec3 ground=mix(sand,lawn,blend)*(.56+.64*lambert*shade);
+    if(externalView==1)ground*=.58+.42*smoothstep(11.,58.,distance(P,body));
+    frag=vec4(mix(ground,vec3(.74,.843,.90),smoothstep(2000.,25500.,length(P-eye))*mix(.71,.2,smoothstep(1300.,10400.,eye.z))),1.);return;
+ }
  vec3 L=normalize(vec3(-.79,-.91,1.26));
  float nl=clamp(dot(n,L),0.,1.);
  float motion=movingShadow();
@@ -547,7 +673,16 @@ void main(){
     vec3 diffuse=C*(ambient+sun*.48)*mix(vec3(1.),vec3(.88,1.,1.07),float(indoor));
     color=mix(color,diffuse,.32);
     float micro=noise(atlasUV*2.4);
-    if(material==16)color*=.90+.16*micro+.085*pow(1.-facing,3.);
+    if(material==16){
+        vec3 dp=P-body;
+        vec2 textile=vec2(dot(dp.xy,vec2(-basis.y,basis.x)),dp.z);
+        float weave=noise(floor(textile*vec2(.31,.54))+phase.y*11.);
+        float breakup=smoothstep(.32,.75,weave*.62+.38*noise(textile*.076));
+        color*=.855+.145*micro+.154*breakup+.112*pow(1.-facing,3.);
+        color+=(.018+.012*breakup)*vec3(.81,.84,.90);
+        color*=1.-.21*flash.y;
+        color+=flash.y*pow(rim,3.)*vec3(.12,.175,.18);
+    }
     color+=vec3(.98,.84,.71)*rim*(.043+.083*sun);
     color*=mix(.66,1.,smoothstep(.01,.108,facing));
  }
@@ -555,7 +690,7 @@ void main(){
  if(material==1)color=C*1.06;
  if(material==18)color=C*.58;
  if(!hand){
-    color=mix(color,indoor==1?vec3(.26,.41,.57):vec3(.792,.833,.858),smoothstep(420.,(village==1?8610.:5220.)+min(4800.,max(0.,eye.z-310.)*3.6),distance(eye,P))*.75);
+    color=mix(color,indoor==1?vec3(.26,.41,.57):vec3(.792,.833,.858),smoothstep(420.,(village==2?23500.:village==1?8610.:5220.)+min(4800.,max(0.,eye.z-310.)*3.6),distance(eye,P))*(village==2?mix(.72,.22,smoothstep(1300.,10400.,eye.z)):.75));
  }else color+=vec3(.057,.066,.084)*rim;
  if(flash.x>.001){
     vec3 d=muzzle-P;
@@ -616,7 +751,7 @@ struct Renderer {
             glEnable(GL_DEPTH_TEST);glDisable(GL_BLEND);glUseProgram(world);glBindFramebuffer(GL_FRAMEBUFFER,sunFbo);
             glViewport(0,0,2048,2048);glClear(GL_DEPTH_BUFFER_BIT);
             glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,0);
-            glUniform1i(glGetUniformLocation(world,"village"),int(currentSite==2));
+            glUniform1i(glGetUniformLocation(world,"village"),(currentSite>=2?currentSite-1:0));
             glUniform1i(glGetUniformLocation(world,"shadowPass"),1);
             room.render();
             glBindFramebuffer(GL_FRAMEBUFFER,0);
@@ -635,7 +770,7 @@ struct Renderer {
         if(!ui.cfg.quality||currentSite==1){lastPassSite=-1;return;}
         // Reuse just the previous depth pass above 100 Hz. The actors, effects
         // and input are still rendered on every frame. Never reuse across maps.
-        float interval=ui.cfg.rate>=4?1.55f/fpsLimit(ui.cfg.rate):0;
+        float interval=ui.cfg.quality==1?.027f:(ui.cfg.rate>=3?1.6f/fpsLimit(ui.cfg.rate):.011f);
         if(interval>0&&lastPassSite==currentSite&&lastExternal==ui.thirdPerson()&&
            ui.visualTime>=lastCast&&ui.visualTime-lastCast<interval&&ui.clock>.04f)return;
         lastPassSite=currentSite;lastCast=ui.visualTime;lastExternal=ui.thirdPerson();
@@ -781,7 +916,7 @@ struct Renderer {
         glUseProgram(world);
         auto vec=[&](const char* s,V p){glUniform3f(glGetUniformLocation(world,s),p.x,p.y,p.z);};
         glUniform1i(glGetUniformLocation(world,"indoor"),int(currentSite==1));
-        glUniform1i(glGetUniformLocation(world,"village"),int(currentSite==2));
+        glUniform1i(glGetUniformLocation(world,"village"),(currentSite>=2?currentSite-1:0));
         vec("body",ui.base());
         vec("basis",Axes::rotation(ui.bodyYaw()).f);
         glUniform1i(glGetUniformLocation(world,"externalView"),ui.thirdPerson()?1:0);
@@ -792,15 +927,16 @@ struct Renderer {
         glUniform1i(glGetUniformLocation(world,"gearId"),ui.cfg.gear);
         vec("itemOrigin",pose.root);vec("itemAlong",pose.frame.f);vec("itemUp",pose.frame.u);
         vec("muzzle",pose.muzzle+pose.frame.f*4+pose.frame.u*2);
-        vec("flash",{ui.heat(),0,0});
+        vec("flash",{ui.heat(),ui.wet,0});
+        vec("phase",{std::fmod(ui.visualTime,4096.f),float(ui.cfg.skinId),ui.afloat()?1.f:0.f});
         int kind=glGetUniformLocation(world,"kind");
         castMoving(ui);
-        glUniform1i(kind,0);room.render();glUniform1i(kind,1);targets.render();
+        glUniform1i(kind,0);room.visible(ui.eye(),view,ui.tanHalfVertical(),float(sx)/sy);glUniform1i(kind,1);targets.render();
         particles.draw(ui,fxProgram,false);
         glUseProgram(world);
         if(!ui.thirdPerson())glClear(GL_DEPTH_BUFFER_BIT);
         else{
-            if(ui.cfg.quality==1){glUniform1i(kind,4);actor.render();}
+            if(ui.cfg.quality==1&&ui.screen==Inspect){glUniform1i(kind,4);actor.render();}
             glUniform1i(kind,3);actor.render();
         }
         glUniform1i(kind,2);weapon.render();

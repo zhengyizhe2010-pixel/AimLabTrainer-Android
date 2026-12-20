@@ -81,7 +81,7 @@ def accessories(target):
     write(target/'14.wav',brass)
     layer_src=samples(takes()[-1])
     # Separate stereo ambience for court, indoor hall and street.
-    for location,(delay,decay,amt) in enumerate(((.035,.12,.38),(.014,.174,.42),(.082,.105,.26))):
+    for location,(delay,decay,amt) in enumerate(((.035,.12,.38),(.014,.174,.42),(.082,.105,.26),(.128,.157,.205))):
         buf=[0.]*(SR*2)
         for ch in (0,1):
             for tap in range(32):
@@ -92,6 +92,28 @@ def accessories(target):
                     lo+=.24*(s-lo)
                     buf[2*(offset+i)+ch]+=level*(lo+.09*s)
         write(target/f'{16+location}.wav',buf)
+    # CI only uses an existing non-private sound in this slot. The
+    # offline mixer inserts the user's own sample before the final signature.
+    alt,channels=read(target/'11.wav')
+    assert channels==2
+    write(target/'20.wav',alt)
+    # Short procedural splashes and vest feedback. No microphone or network.
+    for slot,seconds in ((21,.39),(22,.24)):
+        mix=[]
+        for ch in range(2):
+            buf=[0.]*int(seconds*SR)
+            for k in range(22 if slot==21 else 3):
+                when=int(SR*rng.random()*(.19 if slot==21 else .025))
+                freq=rng.uniform(420,1600) if slot==21 else rng.uniform(89,140)
+                low=0.
+                for n in range(len(buf)-when):
+                    t=n/SR
+                    low+= (.25 if slot==21 else .07)*(rng.uniform(-1,1)-low)
+                    env=min(t*670,1)*math.exp(-t*(32 if slot==21 else 24))
+                    ph=math.tau*freq*t*(1+(.89 if slot==21 else -1.8)*t)
+                    buf[when+n]+=env*(low*.62+math.sin(ph)*(.076 if slot==21 else .48))
+            mix.append(buf)
+        write(target/f'{slot}.wav',[limited(x) for pair in zip(*mix) for x in pair])
 if __name__=='__main__':
     import sys
     layer(Path(sys.argv[1]),Path(sys.argv[2]),[0,6,8,9])

@@ -16,8 +16,8 @@ public final class StudioSign {
         File in=new File(args[0]), out=new File(args[1]);
         try(ZipFile apk=new ZipFile(in)){
             if(apk.getEntry("lib/arm64-v8a/libloft.so")==null ||
-               apk.getEntry("assets/9.wav")==null || apk.getEntry("META-INF/MANIFEST.MF")!=null)
-                throw new IllegalArgumentException("Expected the unsigned AimLab Studio staging build");
+               apk.getEntry("assets/20.wav")==null || apk.getEntry("META-INF/MANIFEST.MF")!=null)
+                throw new IllegalArgumentException("Expected the unsigned AimLab Tide staging build");
         }
         KeyStore ks=KeyStore.getInstance("PKCS12");
         char[] password=System.getenv("LOFT_STORE_PASS").toCharArray();
@@ -33,6 +33,6 @@ public final class StudioSign {
         ApkVerifier.Result report=new ApkVerifier.Builder(out).build().verify();
         if(!report.isVerified() || !report.isVerifiedUsingV2Scheme() || !report.isVerifiedUsingV3Scheme()
           || !report.getSignerCertificates().contains(cert))throw new IllegalStateException(report.getErrors().toString());
-        System.out.println("AimLab Studio package and signing identity verified by apksig (v2 and v3).");
+        System.out.println("AimLab Tide package and signing identity verified by apksig (v2 and v3).");
     }
 }

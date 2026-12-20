@@ -95,6 +95,17 @@ struct Particles{
         const Axes plane=Scene::normalAxes(e.normal);
         V front=e.impact+e.normal*3;
         float k=game.cfg.vfx?1.f:.29f;
+        if(e.material==27){
+            for(int j=0;j<6;j++){
+                float t=age+.005f,f=t/(.28f+e.rnd(j+37)*.3f);
+                if(f>=1)continue;
+                float a=Tau*e.rnd(j+88);
+                V p=front+V{std::cos(a)*78*t,std::sin(a)*78*t,
+                            t*(91+e.rnd(j)*145)-481*t*t};
+                if(p.z>0)disc(p,8+23*f,a,2.15f,{.75f,.96f,1.f},k*(1-f));
+            }
+            return;
+        }
         if(metal && age<.24f){
             float t=age+.012f;
             disc(front,45+t*112,.1f,.2f,{1.f,.58f,.17f},k*cap(1.f-t*9,0,1));
@@ -127,7 +138,7 @@ struct Particles{
         float heat=current?game.heat():0;
         float phase=e.rnd(58),aim=e.aim;
         bool small=e.gear==2;
-        float scale=(small?.7f:e.gear==1?1.21f:1.f)*(1.f-.29f*aim);
+        float scale=(small?.7f:e.gear==7?1.38f:e.gear==1?1.21f:1.f)*(1.f-.29f*aim);
         V muzzle=e.pose.muzzle,axis=e.pose.frame.f;
         if(heat>.005f){
             auto now=game.pose();

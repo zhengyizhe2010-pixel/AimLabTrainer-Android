@@ -51,10 +51,10 @@ sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v2.71-Studio.apk
+apk=out/AimLabTrainer-v3.00-Tide.apk
 sha256sum "$apk"
 adb install "$apk"
-app=com.aimlab.trainer.studio
+app=com.aimlab.trainer.tide
 adb shell am start -W -n "$app/.RangeActivity"
 # Query the top window before sending gameplay commands. Wait only for named
 # emulator processes, never dismiss a game failure or change a physical device.
@@ -203,16 +203,16 @@ PY
     tap "$((w-105*h/720))" "$((55*h/720))"
     sleep 3
     armory
-    selected start-loadout 320 254 65f3da mid
-    for gear in 5 6; do
-        y=$(((254+52*gear)*h/720))
+    selected start-loadout 320 248 65f3da mid
+    for gear in 5 6 7; do
+        y=$(((248+46*gear)*h/720))
         tap "$((w/2+337*h/720))" "$y"
         sleep 3
         tap "$((w*875/1000))" "$((h*679/1000))"
         sleep 3
         take "action-$gear"
         armory
-        selected "selected-$gear" 320 "$((254+52*gear))" 65f3da mid
+        selected "selected-$gear" 320 "$((248+46*gear))" 65f3da mid
     done
     tap "$((w/2+337*h/720))" "$y"
     sleep 3
@@ -237,7 +237,7 @@ PY
     wait_ready
     take restart
     armory
-    selected saved-loadout 320 566 65f3da mid
+    selected saved-loadout 320 570 65f3da mid
     # Select the HD profile at both high-refresh caps using the real menu.
     # These checks verify the controls, not a physical panel's refresh rate.
     tap "$((w/2+366*h/720))" "$((119*h/720))"
@@ -259,8 +259,21 @@ PY
     take reload
     sleep 6
     take reloaded
+    tap "$((w-243*h/720))" "$((55*h/720))"
+    sleep 3
+    tap "$((w/2+152*h/720))" "$((300*h/720))"
+    selected island-selected -130 300 65f3da mid
+    tap "$((w/2+180*h/720))" "$((550*h/720))"
+    sleep 10
+    take tide
+    tap "$((w*923/1000))" "$((h*431/1000))"
+    sleep 4
+    take optic
+    tap "$((w*875/1000))" "$((h*679/1000))"
+    sleep 3
+    take island-shot
     adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
-    if grep -E 'AimLab|com\.aimlab\.trainer\.studio' smoke/errors.txt; then exit 1; fi
+    if grep -E 'AimLab|com\.aimlab\.trainer\.tide' smoke/errors.txt; then exit 1; fi
     exit 0
 fi
 adb shell input tap "$((w*922/1000))" "$((h/4))"
@@ -401,7 +414,7 @@ for gear in 3 4; do
     adb shell input tap "$((w*636/1000))" "$((h*913/1000))"
     sleep 3
     take "gear-menu-$gear"
-    adb shell input tap "$((w/2+h*362/720))" "$((h*(254+52*gear)/720))"
+    adb shell input tap "$((w/2+h*362/720))" "$((h*(248+46*gear)/720))"
     sleep 3
     adb shell input tap "$fx_x" "$fx_y"
     sleep 1
@@ -437,8 +450,8 @@ for capture in ('indoor-selected','modes'):
     check(capture,65,232,'65f3da',True)
 for capture in ('bay-selected','bay-modes'):
     check(capture,257,232,'65f3da',True)
-check('gear-menu-4',324,410,'65f3da',True)
+check('gear-menu-4',324,386,'65f3da',True)
 check('bay-wardrobe',65,474,'ef8efd')
 PY
 adb logcat -d -s AimLab:E AndroidRuntime:E >smoke/errors.txt
-if grep -E 'AimLab|com\.aimlab\.trainer\.studio' smoke/errors.txt; then exit 1; fi
+if grep -E 'AimLab|com\.aimlab\.trainer\.tide' smoke/errors.txt; then exit 1; fi

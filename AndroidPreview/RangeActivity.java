@@ -1,4 +1,4 @@
-package com.aimlab.trainer.studio;
+package com.aimlab.trainer.tide;
 
 import android.app.Activity;
 import android.view.Gravity;
@@ -55,7 +55,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     }
     private SharedPreferences prefs;
     private SoundPool audio;
-    private final int[] effects = new int[19];
+    private final int[] effects = new int[23];
     private int m4Take,akTake;
     private long game;
     private long previous;
@@ -71,19 +71,19 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
     private long windowStart;
     private boolean refit;
     // Measure frames completed on the GL thread, never just vsync callbacks.
-    // High-refresh HD starts at native resolution. At most two downshifts are
-    // allowed on large screens and changes are spaced out to avoid oscillation.
+    // All presets adapt to delivered frames. A fast downshift and a slower
+    // recovery keep short map transitions from repeatedly resizing the surface.
     private void adjustResolution(long now, int h) {
         if (windowStart==0) {windowStart=now;firstFrame=drawn;return;}
-        if (quality!=2 || target<120 || h<=1080 || now-windowStart<1_500_000_000L) return;
+        if (h<720 || now-windowStart<1_500_000_000L) return;
         float delivered=(drawn-firstFrame)*1e9f/(now-windowStart);
         firstFrame=drawn;windowStart=now;
         float refresh=view.getDisplay()!=null?view.getDisplay().getRefreshRate():target;
         float expected=Math.min(target,refresh>1?refresh:target);
-        if(expected<88)return;
+        if(expected<24)return;
         pressure=delivered<expected*.91f?pressure+1:0;
         headroom=delivered>expected*.985f?headroom+1:0;
-        if (pressure>=2 && scaleStep<2){scaleStep++;refit=true;}
+        if (pressure>=2 && scaleStep<(quality==2 ? 3 : 2)){scaleStep++;refit=true;}
         else if (headroom>=7 && scaleStep>0){scaleStep--;refit=true;}
         if (refit){pressure=headroom=0;windowStart=0;}
     }
@@ -138,8 +138,8 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         loading.setGravity(Gravity.CENTER);
         loading.setBackgroundColor(0xff0e1d28);
         loading.setClickable(true);
-        loadingLine("A I M L A B     /     2.71",15,0xff6cede0);
-        loadingLine("松湾靶场",32,0xfff9f7ee);
+        loadingLine("A I M L A B     /     3.00",15,0xff6cede0);
+        loadingLine("潮汐岛",32,0xfff9f7ee);
         loadingLine("正在载入场景…",15,0xffb9c9d0);
         stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
         setContentView(stage);
@@ -185,8 +185,9 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         }else adjustResolution(now,h);
         if (w>0 && h>0 && refit){
             refit=false;appliedQ=quality;screenW=w;screenH=h;activeCap=target;
-            float high=Math.min(1f,Math.max(1080f/h,1f-.1125f*scaleStep));
-            float scale=appliedQ==0?.62f:appliedQ==1?.80f:high;
+            float base=appliedQ==0?.69f:appliedQ==1?.86f:1f;
+            float floor=appliedQ==0?540f:appliedQ==1?720f:900f;
+            float scale=Math.min(1f,Math.max(floor/h,base-.075f*scaleStep));
             view.getHolder().setFixedSize(Math.round(w*scale),Math.round(h*scale));
             appliedRate=0;
         }
@@ -202,10 +203,14 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
                 catch (IllegalArgumentException | IllegalStateException ignored) { }
             }
         }
-        long period = 1_000_000_000L / target;
+        // Keep the fractional cadence on panels that are not exact multiples
+        // of the selected cap, even after a single late callback.
+        long period = Math.round(1_000_000_000.0 / target);
         if (now + 900_000L >= due) {
             view.requestRender();
-            due = (now-due >= period ? now : due) + period;
+            if(due==0 || now-due>period*4)due=now;
+            due+=period;
+            if(due<=now)due+=period;
         }
         Choreographer.getInstance().postFrameCallback(this);
     }
@@ -247,20 +252,31 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
                 android.util.Log.i("AimLab","COURTYARD_READY");
             });
         }
-        quality=(info>>8)&3; target=info>>>16;
+        int nextQ=(info>>>8)&3, nextRate=(info>>>16)&255;
+        if(quality!=nextQ)quality=nextQ;
+        if(target!=nextRate)target=nextRate;
+        boolean interior=(info & (1<<24))!=0;
+        if((info & (1<<25))!=0){
+            boolean fast=(info & (1<<26))!=0;
+            float amp=fast?.37f:.22f;
+            audio.play(effects[21],amp,amp,0,0,(fast?1.04f:.89f)+variation.nextFloat()*.12f);
+        }
+        if((info & (1<<27))!=0)audio.play(effects[22],.52f,.52f,1,0,1f);
+        if((info & (1<<28))!=0)audio.play(effects[21],.45f,.45f,0,0,1.46f);
         for (int i=0; i<8; i++){
             if ((info & (1<<i))==0) continue;
             int gear=(info>>10)&7;
             int clip=i>=6?8+i:i;
             if(i==0 && gear==2) clip=7;
-            if(i==0 && gear>=3) clip=gear+7;
+            if(i==0 && gear>=3) clip=gear==7 ? 20 : gear+7;
             if(i==0 && gear==0) clip=((m4Take++ & 1)==0 ? 0 : 9);
             if(i==0 && gear==1) clip=((akTake++ & 1)==0 ? 6 : 8);
-            float level=(i==0 ? (gear==1 ? .68f:.77f) : i==6 ? .18f : i==7 ? .58f : .43f);
-            float pitch=(i==0 ? .982f+variation.nextFloat()*.036f : i==6?.9f+variation.nextFloat()*.2f:1f);
+            float level=(i==0 ? (gear==7 ? .88f:gear==1 ? .68f:.77f) : i==6 ? .18f : i==7 ? .58f : .43f);
+            float pitch=(i==0 && gear!=7 ? .982f+variation.nextFloat()*.036f : i==6?.9f+variation.nextFloat()*.2f:1f);
             if(i==0 && gear!=2){
-                int tail=16+((info>>13)&3);
-                if(tail<effects.length && effects[tail]!=0)audio.play(effects[tail],.36f,.36f,0,0,pitch);
+                int tail=interior ? 17 : 16+((info>>>13)&3);
+                float env=interior?.47f:gear==7?.19f:.32f;
+                if(tail<effects.length && effects[tail]!=0)audio.play(effects[tail],env,env,0,0,pitch);
             }
             if (effects[clip]!=0) audio.play(effects[clip],level,level,i==0?2:1,0,pitch);
         }

@@ -1,5 +1,9 @@
 # Courtyard · sound credits
 
+## Version 3.00
+
+The island adds a delayed outdoor return, a separate indoor response, stroke sounds and vest feedback. M200 uses slot 20 and keeps the pitch of the source recording. The standard build tests that slot with the existing R8 clip. The offline mixer replaces slots 0, 6, 8, 9 and 20 before signing the personal edition. Keep original user audio and signing material outside source control.
+
 ## Version 2.71
 
 The mixer decodes the source PCM as signed little-endian 16-bit values before interpolation. The build checks left and right channel bias, RMS and overload for all eight layered cues, including private replacements when supplied. Older 2.70 builds should be updated.

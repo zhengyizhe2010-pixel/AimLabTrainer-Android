@@ -19,7 +19,8 @@
             {8.3f,-2.84f,4.28f,4.19f,15.4f,-1.09f},
             {8.3f,-3.1f,8.28f,4.87f,9.3f,.45f},
             {-8.8f,-3.0f,7.32f,4.67f,12.89f,1.1f},
-            {7.7f,-3.33f,10.45f,7.78f,13.61f,.34f}
+            {7.7f,-3.33f,10.45f,7.78f,13.61f,.34f},
+            {8.5f,-3.5f,9.1f,5.23f,9.8f,.23f}
         };return specs[cfg.gear];
     }
     struct Exchange {
@@ -91,6 +92,7 @@
         item.floor=1.04f;
         if(cfg.site==2&&std::abs(item.start.y)>436&&std::abs(item.start.x+289)>200&&
                 std::abs(item.start.x-888)>200&&std::abs(item.start.x-2573)>200)item.floor=-2.f;
+        if(island()||inside())item.floor=pos.z+1.f;
         float v=item.velocity.z;
         float strike=std::sqrt(v*v+1960*std::max(0.f,item.start.z-item.floor));
         item.first=(v+strike)/980;

@@ -1,6 +1,6 @@
 // Included by RangeCore inside the Loft namespace. All distances and hit
 // regions belong to the stylised game models, not to a real-world simulator.
-constexpr int botCount=24, equipmentCount=7;
+constexpr int botCount=24, equipmentCount=8;
 enum Region { HelmetZone, VestZone, BeltZone, ArmZone, LegZone, InnerRing, MiddleRing, OuterRing, Regions };
 inline const char* zoneName(int z){
     static constexpr const char* labels[]={"头部","胸部","腹部","手臂","腿部","靶心","内环","外环"};
@@ -14,16 +14,17 @@ inline int pointsFor(int gear,int region){
         {38,22,19,15,13,42,25,16},
         {86,59,47,36,33,90,63,39},
         {48,30,24,19,16,52,35,21},
-        {55,35,29,24,21,58,37,25}
+        {55,35,29,24,21,58,37,25},
+        {100,100,100,100,100,100,100,100}
     };
     return balance[gear][region];
 }
 inline const char* shortName(int id){
-    static const char* labels[]={"M4","AK","P9","S5","R8","B3","L6"};
+    static const char* labels[]={"M4","AK","P9","S5","R8","B3","L6","M200"};
     return labels[id];
 }
 inline const char* arenaName(int site){
-    return site==2?"松湾小镇":site?"穹顶靶馆":"红瓦庭院";
+    return site==3?"潮汐岛":site==2?"松湾小镇":site?"穹顶靶馆":"红瓦庭院";
 }
 inline const char* townMode(int mode){
     static const char* names[]={"巡游","疾跑","跳跃","混合"};
@@ -32,9 +33,9 @@ inline const char* townMode(int mode){
 struct Lot {float x,y,sx,sy;int floors;uint32_t tone;};
 inline constexpr Lot homes[]={
     {1970,-1570,852,882,2,0xdcb886},{3170,1180,824,975,2,0xd98660},
-    {-990,1630,835,874,2,0xe9cf9d},{1060,1930,824,755,1,0xb3c3ad},
-    {-1370,-1340,798,972,1,0xc5946b},{170,-2130,860,736,2,0xdcaa82},
-    {3840,-1810,720,915,1,0xefd5a2},{3960,-228,610,735,2,0xc5c1a2}
+    {-990,1630,835,874,2,0xe9cf9d},{1060,1930,824,755,2,0xb3c3ad},
+    {-1370,-1340,798,972,2,0xc5946b},{170,-2130,860,736,2,0xdcaa82},
+    {3840,-1810,720,915,2,0xefd5a2},{3960,-228,610,735,2,0xc5c1a2}
 };
 struct Cover {float x,y,sx,sy,h;};
 inline constexpr Cover fences[]={
@@ -46,7 +47,7 @@ inline constexpr Cover fences[]={
 inline constexpr V groves[]={
     {456,-1034,792},{1387,-1564,790},{2429,-955,895},{2540,1178,830},{1758,618,695},
     {224,1274,864},{-883,908,730},{-1396,265,930},{-539,-591,788},{-754,-1710,800},
-    {1573,2113,823},{3400,1871,852},{3654,-850,734},{-1805,-2230,946},{540,-1846,735}
+    {1573,2113,823},{3400,1871,852},{3654,-850,734},{-1805,-2230,946},{751,-1960,735}
 };
 constexpr float xlo=-2230,xhi=4520,ylo=-2750,yhi=2750;
 inline bool intersects(V p,float x,float y,float sx,float sy,float pad){
@@ -64,6 +65,7 @@ inline V slideTown(V p,V next,float pad){
     if(passable({p.x,next.y,0},pad))p.y=next.y;
     return p;
 }
+#include "RangeCoast.h"
 // A stride starts at heel strike. During support the foot travels opposite
 // the body so it stays planted. The return phases lift the heel before the toe.
 struct StepPose {
@@ -86,7 +88,7 @@ struct StepPose {
 struct Runner {
     V p,goal;
     int hp=100;
-    float angle=0,stride=0,pace=250,z=0,vertical=0,jumpIn=1,rethink=0,reset=0,
+    float flash=0,angle=0,stride=0,pace=250,z=0,vertical=0,jumpIn=1,rethink=0,reset=0,
           struck=0,turn=0,stay=0,groundSpeed=0,landing=0,tempo=1,phase=0,scan=0;
     V base()const{return p+V{0,0,z};}
 };

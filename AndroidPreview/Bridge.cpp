@@ -9,12 +9,12 @@ struct Session {
     UI ui;
     std::unique_ptr<Renderer> gl;
 };
-#define LOFT(name) Java_com_aimlab_trainer_studio_RangeActivity_##name
+#define LOFT(name) Java_com_aimlab_trainer_tide_RangeActivity_##name
 static Session& session(jlong handle){return *reinterpret_cast<Session*>(handle);}
 extern "C" JNIEXPORT jlong JNICALL LOFT(create)(JNIEnv* env,jclass,jbyteArray saved){
     auto* state=new Session;
     state->ui.preview=1;
-    if(saved && (env->GetArrayLength(saved)==jsize(sizeof(Profile)) || env->GetArrayLength(saved)==jsize(offsetof(Profile,townBest)))){
+    if(saved && (env->GetArrayLength(saved)==jsize(sizeof(Profile)) || env->GetArrayLength(saved)==jsize(offsetof(Profile,townBest)) || env->GetArrayLength(saved)==jsize(offsetof(Profile,isleBest)))){
         jsize bytes=env->GetArrayLength(saved);
         Profile p;
         env->GetByteArrayRegion(saved,0,bytes,reinterpret_cast<jbyte*>(&p));
@@ -70,6 +70,16 @@ extern "C" JNIEXPORT jint JNICALL LOFT(drawFrame)(JNIEnv*,jclass,jlong h,jfloat 
     game.frame(delta);
     if(s.gl)s.gl->render(game);
     int packed=(fpsLimit(game.cfg.rate)<<16)|(game.cfg.site<<13)|(game.cfg.gear<<10)|(game.cfg.quality<<8)|game.sounds;
+    // Preserve the original 8 event bits. The upper byte holds environment
+    // cues, with one edge per stroke even on a high refresh display.
+    if(game.inside()) packed|=1<<24;
+    if(game.cfg.sound){
+        if(game.splash)packed|=1<<25;
+        if(game.swimFast)packed|=1<<26;
+        if(game.tookHit)packed|=1<<27;
+        if((game.sounds&Emit) && game.lastFX().material==27)packed|=1<<28;
+    }
+    game.splash=game.tookHit=false;
     game.sounds=0;
     return packed;
 }

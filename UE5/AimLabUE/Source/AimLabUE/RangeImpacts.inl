@@ -12,7 +12,7 @@
             uint32_t seed=scar.pattern;
             auto random=[&](){seed=seed*1664525u+1013904223u;return float(seed>>8)/16777216.f;};
             bool plate=scar.target>=0||scar.material==(Steel>>24);
-            bool wood=scar.material==(Timber>>24)||scar.material==(Slats>>24)||scar.material==(Bark>>24);
+            bool wood=scar.material==(Timber>>24)||scar.material==(Slats>>24)||scar.material==(Bark>>24)||scar.material==(Trunk>>24);
             bool brick=scar.material==(Brick>>24),glass=scar.material==(Glass>>24);
             V n=scar.normal;
             Axes axes=normalAxes(n);
@@ -32,6 +32,21 @@
                 SurfaceVertex A{o-x-y,n,key},B{o+x-y,n,key|0xff0000u};
                 SurfaceVertex C{o+x+y,n,key|0xffff00u},D{o-x+y,n,key|0xff00u};
                 triangles.insert(triangles.end(),{A,B,C,A,C,D});
+                // Give rough surfaces an actual raised, broken lip with
+                // depth-tested facets, alongside the material-specific decal.
+                if(!plate&&!glass && (point-c.pos).dot(point-c.pos)<(c.scoped()?3600.f*3600:1550.f*1550)){
+                    for(int j=0;j<11;j++){
+                        float a=Tau*(j+.24f*random())/11;
+                        V d=along*(std::cos(a)*stretch)+across*std::sin(a);
+                        V t=unitV(n.cross(d));
+                        V q=o+d*(rad*(.61f+.29f*random()));
+                        float w=rad*(.05f+.16f*random());
+                        uint32_t tone=wood?0xa16c40:brick?0xad6843:0xa89c83;
+                        SurfaceVertex left{q-t*w,n,tone},right{q+t*w,n,tone},
+                          ridge{q+n*w*.85f,unitV(n-d),tone},tip{q+d*w*1.9f,unitV(n+d),tone};
+                        triangles.insert(triangles.end(),{left,right,ridge,left,ridge,tip,ridge,right,tip});
+                    }
+                }
                 continue;
             }
             uint32_t dust=plate?0xe2d3a8:wood?0xb88453:brick?0xc68462:glass?0xe7f4f5:0xb9afa0;

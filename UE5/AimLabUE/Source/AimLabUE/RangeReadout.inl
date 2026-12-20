@@ -32,7 +32,7 @@
             y=height*.5f-rel.dot(basis.u)*zoomScale/d;
             return x>16&&x<width-16&&y>12&&y<height-16;
         };
-        if(cfg.site==2){
+        if(cfg.site>=2){
             V busy[botCount];int used=0;
             for(int k=0;k<botCount;k++){
                 int i=lastVictim<0?k:(k+lastVictim)%botCount;
@@ -46,8 +46,8 @@
                 for(int k2=0;k2<used;++k2)if(std::abs(x-busy[k2].x)<(hero?72:59)&&std::abs(y-busy[k2].y)<31)clash=true;
                 if(clash || (y<270 && x>width*.165f+35 && x<width*.165f+247))continue;
                 if(receipts&&visualTime-notices[(receipts-1)%10].birth<2.05f&&std::abs(x-width*.5f)<215&&y<158)continue;
-                if(!hero&&dist>1930)continue;
-                if(dist>3400)continue;
+                if(!hero&&dist>(scoped()?6740:1930))continue;
+                if(dist>(scoped()?12200:3400))continue;
                 V n;uint32_t surface;
                 V to=b.base()+V{0,0,138}-camera;float stop=std::sqrt(to.dot(to));
                 if(stop<1||wallContact(camera,to*(1/stop),stop,n,surface))continue;
@@ -66,7 +66,7 @@
         if(shots&&lastFX().material>=0){
             auto& shot=lastFX();float age=visualTime-shot.birth;
             V p=shot.impact;
-            if(count && shot.plate&&cfg.site!=2){
+            if(count && shot.plate&&cfg.site<2){
                 const auto& scar=scars[(cursor+maxMarks-1)%maxMarks];
                 if(scar.target>=0)p=marks[scar.target].p+scar.at;
             }
@@ -110,15 +110,15 @@
         text(left+7,y+115,17,labels[0],Mist,0);
         for(int k=0;k<8;k++)text(left+266+k*60,y+115,16,labels[k+1],k>4?0xffc179:Mist);
         for(int i=0;i<equipmentCount;i++){
-            float top=y+135+52*i;
+            float top=y+133+46*i;
             const auto& g=device(i);bool chosen=cfg.gear==i;
-            rect(left,top,856,48,chosen?0x245451:Slate,.94f);
-            rect(left,top,5,48,g.accent);
+            rect(left,top,856,43,chosen?0x245451:Slate,.94f);
+            rect(left,top,5,43,g.accent);
             text(left+19,top+14,18,g.name,Cloud,0);
-            text(left+19,top+35,14,std::string(i==5?"三连发   ":g.held?"连发   ":"单发   ")+num(g.cells)+" 发",Mist,0);
-            for(int j=0;j<8;j++)text(left+266+60*j,top+24,19,num(pointsFor(i,j)),j>4?0xffce8e:Cloud);
-            tile(left+737,top+5,107,38,chosen?"使用中":"选用",GearAt+i,chosen,18);
-            hot(left,top,856,48,GearAt+i);
+            text(left+19,top+32,14,std::string(i==5?"三连发   ":g.held?"连发   ":"单发   ")+num(g.cells)+" 发",Mist,0);
+            for(int j=0;j<8;j++)text(left+266+60*j,top+21,19,num(pointsFor(i,j)),j>4?0xffce8e:Cloud);
+            tile(left+737,top+4,107,35,chosen?"使用中":"选用",GearAt+i,chosen,18);
+            hot(left,top,856,43,GearAt+i);
         }
         text(left+4,y+518,16,"每次命中的基础扣血值     /     人机 100 HP     /     圆靶单独计分",Mint,0);
         text(left+855,y+518,14,"音效  elevenlabs.io  +  CC0",Mist,2);

@@ -303,11 +303,11 @@ int main(){
         }
     }
     UI cold;assert(cold.restore(&twin.cfg,sizeof(twin.cfg))&&cold.cfg.site==1&&cold.cfg.skinId==5);
-    auto bad=twin.cfg;bad.site=3;assert(!cold.restore(&bad,sizeof bad));
+    auto bad=twin.cfg;bad.site=4;assert(!cold.restore(&bad,sizeof bad));
     bad=twin.cfg;bad.skinId=6;assert(!cold.restore(&bad,sizeof bad));
     twin.back();twin.act(FlyOver);assert(twin.eye().z<500&&twin.eye().z>300);twin.back();
     hitUI(1318,55);hitUI(724,230);hitUI(936,550);assert(twin.cfg.site==0&&twin.walls.empty());
-    std::puts("Two scenes, isolated records, 6 outfits, 7 weapon views and save validation passed");
+    std::puts("Two scenes, isolated records, 6 outfits, 8 weapon views and save validation passed");
     // Keep the layout, selected outfit, scores and sound settings stored by 2.40.
     UI oldSave;oldSave.cfg.best[2][1]=1099;oldSave.cfg.insideBest[3][0]=435;
     oldSave.cfg.skinId=4;oldSave.cfg.layouts[1].key[Pulse].x=.55f;
@@ -372,7 +372,7 @@ int main(){
     }
     v.act(ChooseGear);
     for(int g=0;g<equipmentCount;g++){
-        v.open(Loadout);v.touch(2,0,1112,254+52*g);v.touch(2,2,0,0);
+        v.open(Loadout);v.touch(2,0,1112,249+46*g);v.touch(2,2,0,0);
         assert(v.screen==Live&&v.cfg.gear==g);
     }
     std::puts("Pine Bay 24 runners, five damage regions, three plate rings, respawn, cover, animation and 2.40 profile migration passed");
@@ -429,6 +429,7 @@ int main(){
         re.cells--;re.reload();re.switchTo((g+1)%equipmentCount);
         assert(!re.refill&&!re.reloadProgress()&&re.cells==re.gun().cells);
     }
-    std::puts("All seven animated reloads, two bounce phases, centred gait and 144Hz profile OK");
+    std::puts("All eight animated reloads, two bounce phases, centred gait and 144Hz profile OK");
+    #include "TideTests.inl"
     std::puts("Gameplay, profile, multitouch and menu tests passed");
 }

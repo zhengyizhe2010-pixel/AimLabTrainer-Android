@@ -1,15 +1,27 @@
     // Joint positions also drive the picking volumes. Tapered rings keep
     // all 24 silhouettes smooth without duplicating the inspection mesh.
-    void runner(const Runner& r,int id,V camera,V forward,bool fast){
+    void runner(const Runner& r,int id,V camera,V forward,bool fast,float scale=1){
         RunRig m(r);
         V diff=m.chest-camera;
-        float distance2=diff.dot(diff);
+        float distance2=diff.dot(diff)*scale*scale;
         if(diff.dot(forward)<-120)return;
         const bool near=distance2<(fast?1360*1360:1880*1880),close=distance2<(fast?864*864:1150*1150);
         constexpr uint32_t uniforms[]={0xa56646,0x6c869b,0x957d54,0xab4c39,0x536c60,0x706487};
         const uint32_t coat=Fabric|uniforms[id%6],vest=Fabric|0x353e45,boot=Leather|0x24232b,
             pants=Fabric|(id%2?0x474453:0x354451),dark=Rubber|0x1e242d,visor=Visor|0xe79b46;
         const uint32_t color=r.struck>.11f?0xffe3ac:0xff7b34;
+        // At sub-pixel limb widths keep joint motion but omit seams and
+        // circular cross sections. Zoom brings the full mesh back.
+        if(distance2>5200.f*5200.f){
+            box(m.helmet,{25,27,29},coat,m.body);
+            box(m.chest-m.body.u*9,{34,43,53},vest,m.body);
+            box(m.waist,{29,35,21},pants,m.body);
+            for(int i=3;i<11;i++){
+                const auto& limb=m.parts[i];
+                bar(limb.a,limb.b,limb.radius*2,limb.radius*2,limb.part==LegZone?pants:coat);
+            }
+            return;
+        }
         // Use the same joint transforms as collision picking. Four asymmetric
         // cuts shape the long bones; short straps keep a crisp edge.
         auto sleeve=[&](V a,V b,float x,float y,float end,uint32_t tint){
@@ -60,6 +72,19 @@
         sleeve(m.helmet+T*11,m.helmet+T*15-H,12.38f,13.57f,.63f,coat);
         box(m.helmet+H*11+T,{6.4f,18.9f,7.48f},visor,gaze);
         box(m.helmet+H*12+T*6,{7.25f,23.2f,1.74f},dark,gaze);
+        if(r.flash>0)box(m.chest+F*21,{5,19,6},0xffc072,m.body,true);
+        if(near){
+            for(float s:{-1.f,1.f}){
+                auto q=m.chest+R*(s*18)+U*6;
+                sleeve(q-U*5,q+U*7,9,8,.79f,coat);
+                bar(q+R*(s*7)+U*3-F*6,q+R*(s*7)+U*3+F*6,1.4f,2.6f,color);
+                V tab=m.helmet-H*3+S*(s*13);
+                box(tab,{9,4,10},dark,gaze);
+                bar(tab+T*4,tab-H*9+T*6,2,2,vest);
+                for(int j=0;j<3;j++)bar(m.chest+F*18+R*(s*4)+U*(j*2.8f-7),
+                    m.chest+F*17+R*(s*13)+U*(j*2.8f-7),1,1.8f,pants);
+            }
+        }
         if(close){
             // Reinforced collar, waist webbing and a hem between the vest and belt.
             sleeve(m.waist+U*8,m.waist+U*14,18,16.4f,.98f,pants);
@@ -120,7 +145,7 @@
             sleeve(l[1].a,l[1].b,8,8,.71f,coat);
             sleeve(l[2].a,l[2].b,11.3f,11.3f,.81f,pants);
             sleeve(l[3].a,l[3].b,8.95f,9.2f,.71f,pants);
-            float raising=cap((m.foot[i].z-r.z-8)/23,0,1);
+            float raising=cap((m.foot[i].z-r.p.z-r.z-8)/23,0,1);
             Axes shoe=m.axes.local(Axes::rotation(i?.062f:-.062f,-.57f*raising));
             V toe=m.foot[i]+shoe.f*5;
             box(toe,{23,12.45f,12.48f},boot,shoe);

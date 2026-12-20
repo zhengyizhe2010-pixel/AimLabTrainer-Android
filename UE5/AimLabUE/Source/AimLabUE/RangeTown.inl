@@ -32,43 +32,7 @@
         for(float x:{xlo-19,xhi+19})partition({x,0,40,yhi-ylo,218});
         for(float y:{ylo-19,yhi+19})partition({1145,y,xhi-xlo,40,218});
         int id=0;
-        for(auto h:homes){
-            root={h.x,h.y,0};frame={};
-            float z=h.floors*317.f;
-            box({0,0,152},{h.sx,h.sy,308},Brick|0xb67859);
-            if(h.floors>1)box({0,0,470},{h.sx,h.sy,328},Plaster|h.tone);
-            box({0,0,298},{h.sx+22,h.sy+22,21},stone);
-            box({0,0,31},{h.sx+11,h.sy+11,62},Stone|0x967c61);
-            hip(0,0,z+29,h.sy+72,h.sx+72,153+(id%3)*19,Tile|(id%3?0xb75b32:0x934732));
-            box({h.sx*.32f,h.sy*.23f,z+105},{68,64,245},Brick|0xb37354);
-            box({h.sx*.32f,h.sy*.23f,z+231},{84,80,14},stone);
-            for(int face=0;face<4;face++){
-                frame=Axes::rotation(face*Tau*.25f);
-                float x=-(face%2?h.sy:h.sx)*.5f,w=(face%2?h.sx:h.sy);
-                for(float s:{1.f,-1.f}){
-                    window(x,w*s*.29f,157,92,126,false);
-                    if(h.floors==2)window(x,w*s*.28f,462,111,153,true,false);
-                }
-                if(face==0||face==((h.y>0)?1:3)){
-                    box({x-5,0,120},{12,151,246},stone);
-                    box({x-12,0,113},{11,129,232},Timber|(id%2?0x37574b:0x4e5a6a));
-                    for(int k=-1;k<=1;k++)box({x-19,k*38.f,116},{4,31,192},Timber|0x645c46);
-                    tube({x-25,42,112},10,12,0xfbc27f,Axes::rotation(0,Tau*.25f));
-                    for(int k=-5;k<=5;k++)box({x-53,k*18.f,251},{123,18.1f,6},
-                        k%2?0xffe3ad:(id%2?0x4b8783:0xbd5c44),Axes::rotation(0,.24f));
-                    box({x-112,0,227},{6,199,21},id%2?0x325d58:0xa94636);
-                    for(float s:{-1.f,1.f})bar({x-5,s*87,196},{x-90,s*87,237},5,5,iron);
-                    box({x-18,-103,172},{15,43,48},iron);
-                    digit({x-28,-103,172},29,id+1,0xffcc88,true);
-                }
-                if(h.floors==2){
-                    box({x-14,0,393},{45,w*.60f,12},stone);
-                    rod({x-42,-w*.3f,463},{x-42,w*.3f,463},5,iron);
-                    for(int k=-7;k<=7;k++)box({x-42,w*.042f*k,427},{3,4,68},iron);
-                }
-            }
-            ++id;frame={};root={};
-        }
+        for(auto h:homes)dwelling(h,id++,false);
         for(auto g:groves){
             tree(g.x,g.y,g.z,int(g.x)%3==0);
             bush(g.x+36,g.y-46,0,146,81);
