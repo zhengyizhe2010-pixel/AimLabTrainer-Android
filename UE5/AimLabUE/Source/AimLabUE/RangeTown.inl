@@ -34,7 +34,8 @@
         int id=0;
         for(auto h:homes)dwelling(h,id++,false);
         for(auto g:groves){
-            tree(g.x,g.y,g.z,int(g.x)%3==0);
+            bool slim=int(g.x)%3==0||building(g,false,320);
+            tree(g.x,g.y,g.z,slim);
             bush(g.x+36,g.y-46,0,146,81);
         }
         // Behind the town wall, a cypress grove and the station clock tower.
@@ -42,7 +43,11 @@
             float x=-2950.f+9600.f*rand01(),y=(j%2?1.f:-1.f)*(3000+985*rand01());
             tree(x,y,676+555*rand01(),j%4!=0);
         }
-        for(float x:{-2820.f,4950.f})for(int j=0;j<8;j++)tree(x,-2600+j*731.f,676+475*rand01(),j%2);
+        for(float x:{-2820.f,4950.f})for(int j=0;j<8;j++){
+            float y=-2600+j*731.f;
+            if(x>0&&std::abs(y-476)<565)continue;
+            tree(x,y,676+475*rand01(),j%2);
+        }
         box({4900,476,587},{479,480,1174},Plaster|0xf2ca96);
         for(float height:{780.f,1030.f,1167.f})box({4900,476,height},{512,516,26},stone);
         hip(4900,476,1210,590,590,312,Tile|0xc9693e);
@@ -52,13 +57,13 @@
         bar({4620,476,911},{4620,456,966},8,8,iron);
         bar({4620,476,911},{4620,515,916},10,10,iron);
         for(auto a:fences){
-            float x=a.sx>a.sy?0.f:74.f,y=x?0.f:69.f;
+            float x=a.sx>a.sy?0.f:143.f,y=x?0.f:138.f;
             for(int k=-1;k<=1;k++)
-                bush(a.x+x+k*y*2,a.y+y+k*x*2,0,162,62+38*rand01());
+                bush(a.x+x+k*y,a.y+y+k*x,0,122,62+38*rand01());
         }
         for(int i=0;i<420;i++){
             float x=xlo+(xhi-xlo)*rand01(),y=ylo+(yhi-ylo)*rand01();
-            if(std::abs(y)<460||std::abs(x+289)<211||std::abs(x-888)<211||std::abs(x-2573)<211||!passable({x,y,0},0))continue;
+            if(std::abs(y)<460||std::abs(x+289)<211||std::abs(x-888)<211||std::abs(x-2573)<211||!passable({x,y,0},69))continue;
             float r=28+43*rand01();
             oval({x,y,11},{r*1.8f,r,r*.84f},Leaves|0x7a8e44,Axes::rotation(rand01()*Tau,.44f));
             for(int blade=0;blade<7;blade++){

@@ -242,15 +242,17 @@ struct Scene {
             bush(1307,y,59,118,132);
         }
     }
+    #include "RangeCanopy.inl"
     #include "RangeStudio.inl"
     #include "RangeHomes.inl"
     #include "RangeIsland.inl"
     #include "RangeTown.inl"
+    #include "RangePatrol.inl"
     #include "RangeRunners.inl"
     void hall(int site=0){
-        if(site==3){islandMap();return;}
+        if(site==3){islandMap();trimGarden(3);return;}
         if(site==1){studio();return;}
-        if(site==2){town();return;}
+        if(site==2){town();trimGarden(2);return;}
         triangles.clear();solids.clear();spin=2156191u;solids.reserve(2600);frame={};root={};
         // Keep grass outside the paved rectangle. A single horizon-sized quad
         // under the paving used to win depth tests on some mobile renderers.
@@ -278,7 +280,7 @@ struct Scene {
                 box({x,y,101},{74,71,207},Brick|0xa57455);
                 box({x,y,209},{89,89,14},Stone|0xe3cdb0);
                 box({x+132,y,165},{223,14,51},Timber|0x65513b);
-                bush(x+109,side*1001,0,139,91+rand01()*78);
+                bush(x+109,side*949,0,109,79+rand01()*61);
             }
             for(int j=0;j<3;j++)tree(-340+j*669,side*(1332+j*122),597.f+rand01()*393,j!=2);
             // Distant neighboring villas.
@@ -303,7 +305,7 @@ struct Scene {
         box({-680,0,225},{66,2215,17},Stone|0xbfad91);
         for(int j=-3;j<=3;j++)tree(-990+rand01()*85,j*346.f,674+rand01()*302,j%2==0);
         for(int j=0;j<2;j++)tree(1480,-1400-j*345,768.f+j*211,j==1);
-        tree(1661,1350,1011,false);
+        tree(1661,1460,921,true);
         for(float y:{-604.f,604.f}){
             box({524,y,.42f},{11,478,.75f},0xe7d3a6);
             for(int k=-3;k<=3;k++)box({524,y+57*k,1.2f},{12,23,.39f},0x976e39,Axes::rotation(.26f));
@@ -323,6 +325,7 @@ struct Scene {
             }
         }
         box({0,0,0},{11800,11800,11800},Sky|0x9fc3d9);
+        trimGarden(0);
     }
     #include "RangeImpacts.inl"
     void targets(const Course& c,bool detailed=false,float aspect=0){

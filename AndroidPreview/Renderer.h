@@ -613,6 +613,12 @@ void main(){
         float brushed=smoothstep(.65,.97,noise(vec2(local.x*1.3,local.y*43.+local.z*34.)));
         color+=vec3(.08,.075,.068)*brushed*(.12+rim);
     }
+ }
+ if(kind==1 && material==16){
+    float roll=.5+.5*dot(n,normalize(vec3(.21,-.51,.77)));
+    color=color*(.88+.19*roll)+vec3(.075,.091,.112)*rim*(.35+.65*roll);
+ }
+ if(hand||kind==1){
     if(material==21){
        vec3 ray=reflect(-V,n);
        vec3 reflected=atmosphere(ray);
@@ -620,6 +626,8 @@ void main(){
        color=vec3(.168,.144,.131)*tint+reflected*tint*(.255+.80*smoothstep(-.18,.36,ray.z));
        color+=vec3(.19,.13,.06)*pow(max(dot(ray,L),0.),18.);
     }
+ }
+ if(hand){
     float outline=clamp(dot(n,vec3(.38,.33,.83)),0.,1.);
     if(externalView==1){
        float fillLight=max(dot(n,normalize(vec3(.24,-.65,.88))),0.);

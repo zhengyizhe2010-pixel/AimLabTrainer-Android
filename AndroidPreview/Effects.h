@@ -176,9 +176,48 @@ struct Particles{
             disc(p,(4.3f+19*f)*scale,q+f*.7f,2.03f+.75f*e.rnd(97+j)+.04f*f,{.76f,.79f,.828f},amount);
         }
     }
+    void patrolFire(const UI& game){
+        int actor=game.lastShooter;
+        if(actor>=0&&game.crowd[actor].hp>0&&game.crowd[actor].flash>0){
+            const auto& r=game.crowd[actor];
+            RunRig pose(r);
+            float k=cap(r.flash/.073f,0,1),spin=.86f*float(game.sent%13);
+            V flame=pose.muzzle+pose.rifle.f*(4+5*k);
+            disc(flame,28+16*k,spin,.1f,{1,.42f,.09f},k*.75f);
+            disc(flame,13+13*k,spin,1.08f+.7f*k,{1,1,1},k);
+            disc(flame,7+5*k,spin,.2f,{1,.94f,.66f},k);
+        }
+        for(const auto& p:game.incoming){
+            if(!p.live&&p.fade<=0)continue;
+            if(p.age<.23f){
+                V smoke=p.origin+p.dir*(8+p.age*72)+V{0,0,46*p.age};
+                disc(smoke,6+85*p.age,p.age*3,2.13f,{.81f,.79f,.76f},(.23f-p.age)*1.45f);
+            }
+            if(!p.live&&!p.hit&&p.material>=0){
+                float age=.14f-p.fade;
+                V spot=p.point()+p.normal*2;
+                disc(spot,5+age*91,age,2.31f,{.83f,.8f,.75f},p.fade*3.8f);
+                for(float s:{-1.f,1.f}){
+                    V v=p.normal*128+camera.r*(s*118)+V{0,0,155+s*43};
+                    streak(spot+v*age,v,4,.94f,p.fade*6);
+                }
+            }
+            if(!p.live)continue;
+            V point=p.point(),side=camera.f.cross(p.dir);
+            float along=std::min(99.f,p.travelled*.49f);
+            // Keep the luminous tip outside the near plane as a round passes.
+            if(side.dot(side)<.0002f||along<1||(point-game.eye()).dot(camera.f)<44)continue;
+            V segment=p.dir*along;
+            side=Scene::unitV(side);
+            quad(point-segment,segment,side*2.23f,3.1f,{1,.54f,.19f},.86f);
+            quad(point-segment*.67f,segment*.67f,side*1.06f,3.1f,{1,.92f,.59f},.99f);
+        }
+    }
     void draw(const UI& game,GLuint program,bool foreground){
-        if(game.screen==Flight||game.screen==Inspect)return;
+        if(game.screen==Inspect)return;
         batch.vertices.clear();camera=game.view();
+        if(!foreground&&game.cfg.site>=2)patrolFire(game);
+        if(game.screen==Flight&&batch.vertices.empty())return;
         for(auto& fx:game.events){
             if(!fx.serial)continue;
             float age=game.visualTime-fx.birth;

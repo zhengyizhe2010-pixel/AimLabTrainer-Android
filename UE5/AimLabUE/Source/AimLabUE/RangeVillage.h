@@ -45,9 +45,9 @@ inline constexpr Cover fences[]={
     {2295,-2128,674,47,148},{3130,2040,745,45,148},{-469,-485,375,48,125}
 };
 inline constexpr V groves[]={
-    {456,-1034,792},{1387,-1564,790},{2429,-955,895},{2540,1178,830},{1758,618,695},
-    {224,1274,864},{-883,908,730},{-1396,265,930},{-539,-591,788},{-754,-1710,800},
-    {1573,2113,823},{3400,1871,852},{3654,-850,734},{-1805,-2230,946},{751,-1960,735}
+    {526,-1094,792},{1277,-1564,790},{2429,-905,895},{2490,1208,830},{1738,618,695},
+    {294,1274,864},{-883,908,730},{-1396,565,930},{-539,-641,788},{-744,-1710,800},
+    {1703,2113,823},{3640,2011,852},{3654,-850,734},{-1805,-2230,946},{831,-1950,735}
 };
 constexpr float xlo=-2230,xhi=4520,ylo=-2750,yhi=2750;
 inline bool intersects(V p,float x,float y,float sx,float sy,float pad){
@@ -88,6 +88,8 @@ struct StepPose {
 struct Runner {
     V p,goal;
     int hp=100;
+    float raised=0,aimPitch=0,kick=0;
+    bool engaging=false;
     float flash=0,angle=0,stride=0,pace=250,z=0,vertical=0,jumpIn=1,rethink=0,reset=0,
           struck=0,turn=0,stay=0,groundSpeed=0,landing=0,tempo=1,phase=0,scan=0;
     V base()const{return p+V{0,0,z};}
@@ -101,12 +103,17 @@ struct Segment { V a,b;float radius;int part; };
 struct RunRig {
     Segment parts[11];
     V foot[2],hand[2],chest,helmet,waist;
-    Axes axes,body;
+    Axes axes,body,rifle;
+    V stock,muzzle;
+    static constexpr float tip=82.f;
+    V grip(float forward,float right,float up)const{
+        return stock+rifle.apply({forward,right,up});
+    }
     explicit RunRig(const Runner& r){
-        float wave=std::sin(r.stride),up=std::cos(r.stride),flight=cap(r.z/51,0,1);
+        float wave=std::sin(r.stride),flight=cap(r.z/51,0,1);
         float driving=cap(r.groundSpeed/312,0,1.34f);
         float run=cap((r.groundSpeed-174)/200,0,1);
-        float amount=cap(driving*1.22f,.24f,1.05f)*(1-flight*.76f);
+        float amount=cap(driving*1.22f,0.f,1.05f)*(1-flight*.76f);
         float settle=r.landing, lean=.062f+.115f*driving+.15f*settle;
         axes=Axes::rotation(r.angle);
         body=axes.local(Axes::rotation(0,-lean-.10f*flight-.32f*r.struck,
@@ -115,17 +122,30 @@ struct RunRig {
         waist=base+axes.apply({-4*settle,1.16f*wave*amount+2*r.turn,90-2.16f*std::cos(2*r.stride)*amount-flight*8-11*settle});
         chest=waist+body.u*41;
         helmet=chest+body.u*14+axes.u*17+axes.f*(5.2f+driving)+axes.r*1.4f*r.scan;
+        // One anchor chain drives the mesh, both palms and the projectile.
+        float up=r.raised, carry=1-up;
+        stock=chest+body.apply({5.5f+3.3f*up,14.f-3.9f*up,3+8.3f*up+1.9f*wave*amount})-axes.f*(2.55f*r.kick);
+        rifle=axes.local(Axes::rotation(-.52f*carry,
+                     (-.38f-.16f*run-.12f*flight+.055f*wave)*carry+up*r.aimPitch+.058f*r.kick,
+                     -.15f*carry+.038f*r.turn));
+        muzzle=grip(tip,0,0);
+        helmet=helmet+axes.apply({2.9f*up,3.28f*up,-2.3f*up});
         parts[0]={helmet-body.u*3,helmet+body.u*6,14,HelmetZone};
         parts[1]={chest-body.u*10,chest+body.u*7,20,VestZone};
         parts[2]={waist,waist+body.u*19,16,BeltZone};
         for(int i=0;i<2;i++){
             float s=i?1.f:-1.f;
             StepPose step(r.stride,s,run,33+4*run);
-            float reach=step.arm*amount;
             float swing=step.rise*amount;
-            V shoulder=chest+body.r*(s*20.8f)+body.u*(7+1.8f*reach);
-            V elbow=shoulder+axes.apply({-reach*23-4,5*s-reach*1.7f,-28+std::abs(reach)*7+settle*3});
-            hand[i]=elbow+axes.apply({20.f-6*reach+3*run,-s*(8-5*reach),4+run*8-reach*18+flight*12+2.23f*up*s});
+            V shoulder=chest+body.r*(s*20.4f)+body.u*(6.8f+up*1.8f);
+            hand[i]=i?grip(28,1,-7.1f):grip(51,-1.6f,-3.9f);
+            V spanArm=hand[i]-shoulder;
+            float arm2=std::max(.01f,spanArm.dot(spanArm));
+            V out=axes.r*(s*(.53f+.23f*up))-axes.u+axes.f*(i?-.09f:.08f);
+            V away=out-spanArm*(out.dot(spanArm)/arm2);
+            float along=cap(.5f+(32.5f*32.5f-29.5f*29.5f)/(2*arm2),.46f,.64f);
+            float bend=std::sqrt(std::max(4.f,32.5f*32.5f-arm2*along*along)/std::max(.01f,away.dot(away)));
+            V elbow=shoulder+spanArm*along+away*bend;
             V hip=waist+axes.apply({0,s*9,0});
             foot[i]=base+axes.apply({step.fore*amount-3+flight*(s*24-12),s*(10+4*settle),8+swing+flight*21});
             V span=foot[i]-hip;

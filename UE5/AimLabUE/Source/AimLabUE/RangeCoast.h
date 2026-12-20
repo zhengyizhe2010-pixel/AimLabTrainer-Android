@@ -79,16 +79,16 @@ struct Landscape {
         auto next=[&](){seed=1664525u*seed+1013904223u;return float(seed>>8)/16777216.f;};
         auto plant=[&](V p){
             if(earth(p)<86)return;
-            for(auto h:cottages)if(intersects(p,h.x,h.y,h.sx,h.sy,325))return;
-            for(auto h:seawalls)if(intersects(p,h.x,h.y,h.sx,h.sy,105))return;
+            for(auto h:cottages)if(intersects(p,h.x,h.y,h.sx,h.sy,160+p.z*.57f))return;
+            for(auto h:seawalls)if(intersects(p,h.x,h.y,h.sx,h.sy,185))return;
             for(auto t:trees)if(intersects(p,t.x,t.y,560,560,0))return;
-            if(intersects(p,0,12600,840,900,0)||intersects(p,10900,6660,970,970,0))return;
+            if(intersects(p,0,12600,840,900,0)||intersects(p,10900,6660,1900,1900,0))return;
             trees.push_back(p);
             for(int x=coord(p.x-208);x<=coord(p.x+208);x++)
                 for(int y=coord(p.y-208);y<=coord(p.y+208);y++)bins[x*side+y].push_back(p);
         };
         plant({-701,11950,1000});plant({961,11560,864});plant({3400,11780,958});
-        for(int i=0;i<710&&trees.size()<183;i++)plant({next()*30400-15200,next()*26800-13400,540+next()*619});
+        for(int i=0;i<1900&&trees.size()<183;i++)plant({next()*30400-15200,next()*26800-13400,540+next()*619});
     }
 };
 inline const Landscape& landscape(){static const Landscape map;return map;}

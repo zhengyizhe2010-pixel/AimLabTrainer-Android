@@ -67,7 +67,11 @@
             Runner& r=crowd[i];
             if(r.hp<=0){r.reset-=dt;if(r.reset<=0)spawn(i,false);continue;}
             r.flash=std::max(0.f,r.flash-dt);r.jumpIn-=dt;r.struck=std::max(0.f,r.struck-dt);r.rethink-=dt;
-            if(r.jumpIn<=0 && r.z<=0){
+            if(screen!=Live)r.engaging=false;
+            r.kick=smooth(r.kick,0,24,dt);
+            bool holding=r.engaging||r.flash>0;
+            r.raised=smooth(r.raised,holding?1.f:0.f,holding?10.8f:6.8f,dt);
+            if(r.jumpIn<=0 && r.z<=0 && !r.engaging){
                 r.vertical=295.f+noise01()*114;
                 r.jumpIn=(mode==2?1.12f:2.65f)+noise01()*(mode==2?1.28f:3.5f);
             }
@@ -76,6 +80,20 @@
             if(r.z<0){
                 if(r.vertical<-120)r.landing=cap(-r.vertical/387,0,1);
                 r.z=0;r.vertical=0;
+            }
+            if(holding){
+                V to=playerCentre()-r.base()-V{0,0,142};
+                float dx=std::sqrt(to.x*to.x+to.y*to.y);
+                float face=std::atan2(to.y,to.x)-std::asin(cap(10.1f/std::max(70.f,dx),-.15f,.15f));
+                float turn=std::remainder(face-r.angle,Tau);
+                r.angle=std::remainder(r.angle+cap(turn,-dt*6.4f,dt*6.4f),Tau);
+                r.aimPitch=smooth(r.aimPitch,cap(std::atan2(to.z,std::max(dx-9.f,1.f)),-.86f,.86f),18,dt);
+                r.scan=smooth(r.scan,0,13,dt);r.turn=smooth(r.turn,0,13,dt);
+                r.phase=std::remainder(r.phase+dt*2.2f,Tau);
+                r.groundSpeed=smooth(r.groundSpeed,0,17,dt);
+                r.stride=std::remainder(r.stride+dt*r.groundSpeed*.035f,Tau);
+                r.jumpIn=std::max(r.jumpIn,.48f);r.rethink=.15f;
+                continue;
             }
             V diff=r.goal-r.p;diff.z=0;
             if(diff.dot(diff)<85*85||r.rethink<=0){decide(r);diff=r.goal-r.p;diff.z=0;}

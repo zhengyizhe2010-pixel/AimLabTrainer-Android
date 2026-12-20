@@ -51,7 +51,7 @@ sleep 23
 # Acknowledge the one-time Android navigation tip on the disposable AVD only.
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell getprop ro.product.cpu.abilist
-apk=out/AimLabTrainer-v3.00-Tide.apk
+apk=out/AimLabTrainer-v3.10-Tide.apk
 sha256sum "$apk"
 adb install "$apk"
 app=com.aimlab.trainer.tide

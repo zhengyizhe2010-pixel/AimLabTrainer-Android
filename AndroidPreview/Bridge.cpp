@@ -74,13 +74,14 @@ extern "C" JNIEXPORT jint JNICALL LOFT(drawFrame)(JNIEnv*,jclass,jlong h,jfloat 
     // cues, with one edge per stroke even on a high refresh display.
     if(game.inside()) packed|=1<<24;
     if(game.cfg.sound){
+        packed|=(game.shotPan&3)<<29;
         if(game.splash)packed|=1<<25;
         if(game.swimFast)packed|=1<<26;
         if(game.tookHit)packed|=1<<27;
         if((game.sounds&Emit) && game.lastFX().material==27)packed|=1<<28;
     }
     game.splash=game.tookHit=false;
-    game.sounds=0;
+    game.shotPan=0;game.sounds=0;
     return packed;
 }
 extern "C" JNIEXPORT jbyteArray JNICALL LOFT(changes)(JNIEnv* env,jclass,jlong h){

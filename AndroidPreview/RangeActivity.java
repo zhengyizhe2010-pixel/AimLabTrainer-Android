@@ -138,7 +138,7 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
         loading.setGravity(Gravity.CENTER);
         loading.setBackgroundColor(0xff0e1d28);
         loading.setClickable(true);
-        loadingLine("A I M L A B     /     3.00",15,0xff6cede0);
+        loadingLine("A I M L A B     /     3.10",15,0xff6cede0);
         loadingLine("潮汐岛",32,0xfff9f7ee);
         loadingLine("正在载入场景…",15,0xffb9c9d0);
         stage.addView(loading,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
@@ -260,6 +260,13 @@ public final class RangeActivity extends Activity implements GLSurfaceView.Rende
             boolean fast=(info & (1<<26))!=0;
             float amp=fast?.37f:.22f;
             audio.play(effects[21],amp,amp,0,0,(fast?1.04f:.89f)+variation.nextFloat()*.12f);
+        }
+        int patrol=(info>>>29)&3;
+        if(patrol!=0 && effects[10]!=0){
+            float left=patrol==3?.16f:.37f, right=patrol==1?.16f:.37f;
+            audio.play(effects[10],left,right,1,0,.93f+variation.nextFloat()*.046f);
+            int echo=interior ? 17 : 16+((info>>>13)&3);
+            if(effects[echo]!=0)audio.play(effects[echo],left*.37f,right*.37f,0,0,.96f);
         }
         if((info & (1<<27))!=0)audio.play(effects[22],.52f,.52f,1,0,1f);
         if((info & (1<<28))!=0)audio.play(effects[21],.45f,.45f,0,0,1.46f);

@@ -306,6 +306,20 @@ struct OperatorBody {
             m.rod({-6.2f,s*7.33f,10.2f},{-3.4f,s*8.72f,2.17f},.98f,band);
             m.rod({-3.4f,s*8.72f,2.17f},{7.2f,s*6.5f,1.82f},.79f,edge);
         }
+        // A split lower face guard and ear-cup yokes move with the neck.
+        const auto detail=outfit(c.cfg.skinId).accent;
+        for(float s:{-1.f,1.f}){
+            Axes slope=Axes::rotation(-.91f*s,.24f);
+            pad({8.47f,s*7.04f,5.73f},8.3f,2.7f,5.1f,web,slope);
+            m.bar({10.87f,s*5.23f,5.1f},{7,s*8.56f,5.73f},.87f,.74f,detail);
+            m.bar({-5.73f,s*13.9f,14.91f},{-4.44f,s*15.57f,10.31f},1.24f,1.18f,metal);
+            m.bar({-4.44f,s*15.57f,10.31f},{1.75f,s*15.57f,10.31f},1.06f,1.21f,carbon);
+            m.tube({-1.26f,s*15.84f,12.03f},4.8f,.85f,carbon,Scene::normalAxes({0,s,0}));
+            m.tube({-1.26f,s*16.36f,12.03f},2.56f,.54f,detail,Scene::normalAxes({0,s,0}));
+            m.bar({-15.83f,s*3.28f,21.3f},{-11.93f,s*6.76f,24.46f},1.38f,1.12f,edge);
+            m.bar({-11.93f,s*6.76f,24.46f},{-5.82f,s*6.81f,27.88f},1.25f,1.02f,detail);
+            m.bar({7.5f,s*9.62f,15.84f},{11.14f,s*6.2f,15.81f},.96f,.89f,detail);
+        }
         headwear();
         m.root=save;m.frame=old;
     }
@@ -355,6 +369,24 @@ struct OperatorBody {
         pad(pack+V{-8.2f,0,7},1.05f,14.6f,8.2f,carbon);
         m.digit(pack+V{-8.91f,-3,7},6,look.number/10,look.accent,false);
         m.digit(pack+V{-8.91f,3,7},6,look.number,look.accent,false);
+        // Side gussets, zipper tracks and laced shock cord on the lower pocket.
+        for(float s:{-1.f,1.f}){
+            V pocket=pack+V{-.43f,s*14.32f,-4.69f};
+            pad(pocket,8.42f,5.59f,16.83f,shirtFold,Axes::rotation(0,-.09f));
+            pad(pocket+V{-.55f,0,5.88f},9.73f,6.04f,4.9f,edge);
+            m.bar(pocket+V{-4.44f,0,-6.3f},pocket+V{-5.09f,0,6.9f},1.61f,.93f,web);
+            m.box(pocket+V{-5.53f,0,3}, {1.21f,2.73f,2.1f},metal);
+            m.bar(pack+V{-8.25f,s*6.84f,1},pack+V{-8.36f,s*6.84f,-11},.77f,.82f,metal);
+            m.bar(pack+V{-8.27f,s*6.8f,1},pack+V{-8.27f,0,1},.65f,.67f,edge);
+            for(int j=0;j<3;j++){
+                V loop=pack+V{-8.61f,s*5.91f,-1.62f-3.76f*j};
+                m.box(loop,{1.05f,1.31f,1.57f},carbon);
+                if(j!=2)m.bar(loop,loop+V{0,-s*11.82f,-3.76f},.54f,.56f,look.accent);
+            }
+            V cap=mid+V{-.44f,24.7f*s,14.36f};
+            m.bar(cap+V{-4.7f,s*.26f,2.82f},cap+V{0,1.44f*s,-1},1.32f,1.24f,edge);
+            m.bar(cap+V{4.7f,s*.26f,2.82f},cap+V{0,1.44f*s,-1},1.32f,1.24f,edge);
+        }
         V hips=hip-shoulders;
         tailoring(shoulders,shoulders+V{hips.dot(upper.f),hips.dot(upper.r),hips.dot(upper.u)});
         // Contoured rear yoke, channel stitching and two shoulder adjusters.

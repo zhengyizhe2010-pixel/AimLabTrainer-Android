@@ -38,13 +38,7 @@
         t.cfg.site=2;t.cfg.gear=7;t.cfg.third=1;t.setWorld(village.solids);t.start(Mixed,0);
         t.emitPulse();assert(t.hits==1&&t.knockouts==1&&t.notices[0].damage==100);
         for(int j=0;j<5;j++)assert(pointsFor(7,j)==100);
-        t.start(Still,0);t.threatDelay=.001f;t.advance(.01f);
-        assert(t.health<100&&t.tookHit);
-        t.threatDelay=9;
-        for(int j=0;j<25;j++)t.advance(.24f);
-        assert(t.health==100);
-        t.start(Still,0);t.health=1;t.threatDelay=.001f;t.advance(.01f);
-        assert(t.shield>4.8f&&t.health==100);
+        #include "PatrolTests.inl"
         // Test the steps from inside both doors, including the return trip
         // down the same continuous ramp. No teleport between floors.
         // The spatial lookup must not skip boundary trunks.

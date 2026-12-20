@@ -75,10 +75,11 @@
             }
         }
         root={};
+        const Garden clearings(3,solids);
         for(int n=0;n<3100;n++){
             V p={rand01()*30400-15200,rand01()*26500-13250,0};
             if(n<320)p={rand01()*6900-2500,rand01()*4900+8800,0};
-            p.z=earth(p);if(p.z<99||building(p,true,93))continue;
+            p.z=earth(p);if(p.z<99||clearings.overlaps(p,{83,83,82}))continue;
             if(n%5==0)oval(p+V{0,0,36},{182,154,144},Leaves|0x7d9b46,Axes::rotation(rand01()*Tau));
             for(int j=0;j<10;j++){
                 V b=p+V{rand01()*103-50,rand01()*103-50,-6};b.z=earth(b)-4;

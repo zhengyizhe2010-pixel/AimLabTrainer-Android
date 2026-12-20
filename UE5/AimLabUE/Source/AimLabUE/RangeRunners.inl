@@ -12,6 +12,7 @@
         const uint32_t color=r.struck>.11f?0xffe3ac:0xff7b34;
         // At sub-pixel limb widths keep joint motion but omit seams and
         // circular cross sections. Zoom brings the full mesh back.
+        patrolKit(m,id,near,close,distance2>5200.f*5200.f);
         if(distance2>5200.f*5200.f){
             box(m.helmet,{25,27,29},coat,m.body);
             box(m.chest-m.body.u*9,{34,43,53},vest,m.body);
@@ -64,15 +65,31 @@
         sleeve(m.waist-U*3,m.waist+U*8,17.8f,16.7f,1,dark);
         sleeve(m.chest-U*19,m.chest+U*6,22,17.8f,1,vest);
         sleeve(m.chest+U*6,m.chest+U*18,20,15,.56f,coat);
-        Axes gaze=m.axes.local(Axes::rotation(.46f*r.scan,-.045f-.11f*r.landing-.18f*r.struck,.037f*r.turn));
+        Axes gaze=m.axes.local(Axes::rotation(.46f*r.scan,-.045f-.11f*r.landing-.18f*r.struck+r.aimPitch*r.raised*.52f,.037f*r.turn-.088f*r.raised));
         V H=gaze.f,S=gaze.r,T=gaze.u;
         sleeve(m.chest+U*9,m.helmet-T*5,9,9,1.08f,dark);
         sleeve(m.helmet-T*10,m.helmet+T*9,10.6f,11.6f,1.12f,boot);
         sleeve(m.helmet+T*4,m.helmet+T*11,13.42f,14.26f,.94f,coat);
         sleeve(m.helmet+T*11,m.helmet+T*15-H,12.38f,13.57f,.63f,coat);
-        box(m.helmet+H*11+T,{6.4f,18.9f,7.48f},visor,gaze);
+        // Wrap the shield around the cheeks. The normals follow the curve
+        // rather than stretching a flat reflection across the face.
+        if(near){
+            auto shield=[&](float a,float v){
+                float cs=std::cos(a),sn=std::sin(a);
+                V pt=m.helmet+H*(1.4f+cs*(13.31f-.6f*v*v))+S*(12.69f*sn)+T*(1.1f+v*3.47f-.49f*sn*sn);
+                return SurfaceVertex{pt,unitV(H*cs+S*sn+T*(v*.21f)),visor};
+            };
+            const int count=close?12:6;
+            for(int n=0;n<count;n++){
+                float a=-1.28f+2.56f*n/count,b=a+2.56f/count;
+                for(int j=-1;j<1;j++){
+                    auto v0=shield(a,j),v1=shield(b,j),v2=shield(b,j+1),v3=shield(a,j+1);
+                    triangles.insert(triangles.end(),{v0,v1,v2,v0,v2,v3});
+                }
+                for(float t:{-1.f,1.f})bar(shield(a,t).p,shield(b,t).p,1.23f,1.37f,dark);
+            }
+        }else box(m.helmet+H*11+T,{6.4f,18.9f,7.48f},visor,gaze);
         box(m.helmet+H*12+T*6,{7.25f,23.2f,1.74f},dark,gaze);
-        if(r.flash>0)box(m.chest+F*21,{5,19,6},0xffc072,m.body,true);
         if(near){
             for(float s:{-1.f,1.f}){
                 auto q=m.chest+R*(s*18)+U*6;
@@ -105,13 +122,23 @@
                 box(belt+U*3+R*s,{15,8.4f,3.6f},pants,m.body);
                 box(belt+R*(s*4.18f),{2.96f,3.41f,10.48f},dark,m.body);
                 bar(m.waist+R*(s*16)+U*14+F*9,m.chest+R*(s*19)-U*6+F*8,3.64f,2.4f,vest);
-                bar(cheek+H*13+T,cheek+S*(s*3.4f)+H*6+T,3.1f,6.65f,visor);
                 bar(cheek+H*12-T*3,cheek+S*(s*3)-T*7,2.37f,3.5f,boot);
                 bar(m.helmet+T*14+S*(s*5)-H*9,m.helmet+T*16+S*(s*5)+H*5,2.18f,1.82f,vest);
                 box(m.chest+F*17+R*(s*6)+U*6,{2.5f,10,1.76f},coat,m.body);
                 box(m.chest+F*20+R*(s*8)-U*10,{4,7.9f,2.6f},boot,m.body);
             }
-            box(m.helmet+H*14+T*3,{.61f,14,.58f},0xffd485,gaze);
+            box(m.helmet+H*14.18f-T*2.1f,{2.25f,4.2f,2.6f},dark,gaze);
+            for(float s:{-1.f,1.f}){
+                V cheek=m.helmet+S*(s*7.36f)-T*4.26f;
+                bar(cheek+H*11,cheek+H*5+S*(s*2.8f)-T*3.8f,3.1f,3.68f,vest);
+                bar(cheek+H*9-T*2,cheek-H*3+S*(s*3.2f)-T*1.9f,1.75f,1.5f,pants);
+                V plate=m.chest+F*18.8f+R*(s*10.63f)-U*10.7f;
+                box(plate,{7.6f,9.75f,13.62f},vest,m.body);
+                box(plate+F*1.15f+U*3,{7.72f,10.2f,5.41f},pants,m.body);
+                box(plate+F*5.1f,{1.14f,2.8f,7.4f},dark,m.body);
+                box(plate+F*5.8f+U,{.6f,3.48f,2.31f},Steel|0x818791,m.body);
+                bar(m.chest-F*25+R*(s*7),m.chest-F*25-U*5,1.94f,2.2f,color);
+            }
             box(m.waist+F*16+U*2,{4,11,6},vest,m.body);
             box(m.waist+F*18+U*2,{1.3f,8,4},boot,m.body);
         }
@@ -149,7 +176,7 @@
             Axes shoe=m.axes.local(Axes::rotation(i?.062f:-.062f,-.57f*raising));
             V toe=m.foot[i]+shoe.f*5;
             box(toe,{23,12.45f,12.48f},boot,shoe);
-            box(m.hand[i],{12,11,14},dark,m.body);
+            glove(m,i,close);
             V upper=unitV(l[0].b-l[0].a);
             sleeve(l[0].a+upper*8,l[0].a+upper*10,10.5f,10.5f,1,color);
             if(near){
@@ -173,12 +200,7 @@
                     sleeve(knee+shin*9,knee+shin*11,9.51f,9.73f,1,dark);
                     sleeve(knee+shin*24,knee+shin*25,8.91f,8.99f,.97f,vest);
                     sleeve(m.hand[i]-palm*11,m.hand[i]-palm*7,7.8f,7.9f,1,vest);
-                    sleeve(m.hand[i]-palm*5,m.hand[i]+palm*4,6,6.9f,.82f,boot);
-                    for(int k=-1;k<=2;k++){
-                        V finger=m.hand[i]+palm*6+U*(2.35f*k-1.2f);
-                        bar(finger+side*4,finger+palm*2-side*1,2.13f,2.3f,k%2?boot:dark);
-                    }
-                    oval(m.hand[i]-side*5+U*3,{6,6,9},boot,m.body);
+                    sleeve(m.hand[i]-palm*6,m.hand[i],5.75f,5.42f,.85f,boot);
                     sleeve(l[3].a+m.axes.f*9-U*6,l[3].a+m.axes.f*9+U*6,6.8f,4.1f,1.03f,vest);
                     for(float h:{-1.f,1.f})bar(l[3].a+m.axes.f*13+U*(h*2.6f)-side*4,l[3].a+m.axes.f*13+U*(h*2.6f)+side*4,1.21f,1.25f,boot);
                     sleeve(l[0].b-upper*5,l[0].b+upper*4,8.35f,8.83f,.86f,coat);

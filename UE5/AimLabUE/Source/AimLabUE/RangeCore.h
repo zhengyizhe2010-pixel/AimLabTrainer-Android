@@ -339,6 +339,7 @@ struct Course {
         if(aerial&&cfg.site>=2){flightEye={-1890,-1420,3370};flightYaw=.44f;flightPitch=-.82f;}
         if(aerial&&island()){flightEye={-8850,9650,16400};flightYaw=-.85f;flightPitch=-1.05f;}
         if(!aerial&&cfg.site==1){flightEye.x=std::max(flightEye.x,-606.f);flightEye.y=cap(flightEye.y,-898,898); }
+        clearShots();for(auto& r:crowd)r.flash=r.kick=0;
         screen=Flight;
     }
     void flyStep(float dt){
